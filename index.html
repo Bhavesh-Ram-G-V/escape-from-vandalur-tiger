@@ -1,0 +1,2878 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Escape from Vandalur Tiger</title>
+    <meta name="description" content="An HTML5 canvas endless runner arcade game set on Vandalur-Kelambakkam Road at dusk." />
+    <meta property="og:title" content="Escape from Vandalur Tiger" />
+    <meta property="og:description" content="Sprint past barricades, MTC buses, and thermal drones along Vandalur-Kelambakkam Road before the Bengal tiger catches up." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        --bg-night: #090d1f;
+        --surface-panel: rgba(13, 18, 38, 0.92);
+        --surface-card: rgba(21, 28, 54, 0.94);
+        --border-subtle: rgba(255, 255, 255, 0.14);
+        --text-primary: #f8fafc;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --accent-amber: #f59e0b;
+        --accent-amber-hover: #fbbf24;
+        --accent-cyan: #22d3ee;
+        --accent-crimson: #ef4444;
+        --font-display: 'Trebuchet MS', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        --font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-color: var(--bg-night);
+        color: var(--text-primary);
+        font-family: var(--font-body);
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      .game-shell {
+        position: relative;
+        width: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: var(--bg-night);
+      }
+
+      #game-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* Top HUD Bar */
+      .hud-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 12px 20px;
+        background: linear-gradient(to bottom, rgba(9, 13, 31, 0.88) 0%, rgba(9, 13, 31, 0.45) 70%, transparent 100%);
+        pointer-events: none;
+      }
+
+      .hud-metrics {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        pointer-events: auto;
+      }
+
+      .metric-item {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+      }
+
+      .metric-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        letter-spacing: 0.02em;
+      }
+
+      .metric-value {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .metric-value--accent {
+        color: var(--accent-amber);
+      }
+
+      .metric-sep {
+        color: rgba(255, 255, 255, 0.24);
+        font-size: 14px;
+      }
+
+      .hud-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        pointer-events: auto;
+      }
+
+      .powerup-status {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .powerup-readout {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        white-space: nowrap;
+      }
+
+      .powerup-readout--coffee {
+        color: #fbbf24;
+        border-color: rgba(251, 191, 36, 0.45);
+      }
+
+      .powerup-readout--shield {
+        color: #22d3ee;
+        border-color: rgba(34, 211, 238, 0.45);
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-width: 40px;
+        min-height: 40px;
+        padding: 0 12px;
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.82);
+        color: var(--text-primary);
+        font-family: var(--font-body);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                    transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .icon-btn:hover {
+        background: rgba(30, 41, 59, 0.95);
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+
+      .icon-btn:active {
+        transform: scale(0.97);
+      }
+
+      .icon-btn:focus-visible,
+      .btn-primary:focus-visible,
+      .btn-secondary:focus-visible {
+        outline: 2px solid var(--accent-amber);
+        outline-offset: 2px;
+      }
+
+      /* Overlays */
+      .overlay-backdrop {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(7, 10, 24, 0.72);
+        backdrop-filter: blur(4px);
+        transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .overlay-backdrop[hidden] {
+        display: none;
+      }
+
+      .overlay-card {
+        width: 100%;
+        max-width: 560px;
+        max-height: calc(100dvh - 32px);
+        overflow-y: auto;
+        padding: 28px;
+        border-radius: 14px;
+        background: var(--surface-panel);
+        border: 1px solid var(--border-subtle);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      }
+
+      .overlay-kicker {
+        margin: 0 0 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--accent-amber);
+      }
+
+      .overlay-title {
+        margin: 0 0 10px;
+        font-family: var(--font-display);
+        font-size: clamp(1.65rem, 3.6vw, 2.25rem);
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: -0.015em;
+        color: var(--text-primary);
+        text-wrap: balance;
+      }
+
+      .overlay-subtitle {
+        margin: 0 0 20px;
+        font-size: 15px;
+        line-height: 1.5;
+        color: var(--text-secondary);
+      }
+
+      .legend-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 14px;
+        margin-bottom: 20px;
+        padding: 16px;
+        border-radius: 10px;
+        background: var(--surface-card);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .legend-swatch {
+        flex-shrink: 0;
+        width: 34px;
+        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .legend-text {
+        min-width: 0;
+      }
+
+      .legend-name {
+        display: block;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .legend-action {
+        display: block;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .controls-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        padding-top: 14px;
+        margin-bottom: 22px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        font-size: 13px;
+        color: var(--text-secondary);
+      }
+
+      .kbd {
+        display: inline-block;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text-primary);
+      }
+
+      .score-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 20px;
+        padding: 16px;
+        border-radius: 10px;
+        background: var(--surface-card);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .summary-stat-label {
+        display: block;
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+      }
+
+      .summary-stat-value {
+        display: block;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .summary-stat-value--best {
+        color: var(--accent-amber);
+      }
+
+      .new-best-note {
+        margin: -10px 0 18px;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--accent-amber);
+      }
+
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .btn-primary,
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 10px 22px;
+        border-radius: 8px;
+        font-family: var(--font-body);
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                    transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .btn-primary {
+        border: 1px solid transparent;
+        background: var(--accent-amber);
+        color: #111827;
+      }
+
+      .btn-primary:hover {
+        background: var(--accent-amber-hover);
+      }
+
+      .btn-secondary {
+        border: 1px solid var(--border-subtle);
+        background: rgba(30, 41, 59, 0.85);
+        color: var(--text-primary);
+      }
+
+      .btn-secondary:hover {
+        background: rgba(51, 65, 85, 0.92);
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+
+      .btn-primary:active,
+      .btn-secondary:active {
+        transform: scale(0.98);
+      }
+
+      .toast-msg {
+        position: absolute;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%) translateY(8px);
+        z-index: 30;
+        padding: 10px 18px;
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.95);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: var(--text-primary);
+        font-size: 14px;
+        font-weight: 600;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 180ms ease, transform 180ms ease;
+      }
+
+      .toast-msg.is-visible {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      @media (max-width: 640px) {
+        .hud-bar {
+          padding: 10px 12px;
+          gap: 8px;
+        }
+        .hud-metrics {
+          gap: 4px 10px;
+        }
+        .metric-value {
+          font-size: 15px;
+        }
+        .metric-sep {
+          display: none;
+        }
+        .overlay-card {
+          padding: 20px;
+        }
+        .legend-grid {
+          grid-template-columns: 1fr;
+        }
+        .score-summary {
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+        .icon-btn {
+          min-height: 44px;
+          min-width: 44px;
+          padding: 0 10px;
+        }
+        .btn-label-desktop {
+          display: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="game-shell">
+      <canvas
+        id="game-canvas"
+        aria-label="Escape from Vandalur Tiger endless runner game canvas"
+      ></canvas>
+
+      <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+      <!-- Top HUD -->
+      <header class="hud-bar" aria-label="Game status and controls">
+        <div class="hud-metrics">
+          <div class="metric-item">
+            <span class="metric-label">Distance</span>
+            <span id="hud-distance" class="metric-value">0 m</span>
+          </div>
+          <span class="metric-sep" aria-hidden="true">·</span>
+          <div class="metric-item">
+            <span class="metric-label">Bonus</span>
+            <span id="hud-bonus" class="metric-value">+0</span>
+          </div>
+          <span class="metric-sep" aria-hidden="true">·</span>
+          <div class="metric-item">
+            <span class="metric-label">Best</span>
+            <span id="hud-best" class="metric-value metric-value--accent">0 m</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div id="hud-powerups" class="powerup-status" aria-label="Active power-ups"></div>
+          <button
+            id="btn-pause"
+            type="button"
+            class="icon-btn"
+            aria-label="Pause or resume game (P)"
+            hidden
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="3" y="2" width="3.5" height="12" rx="1" />
+              <rect x="9.5" y="2" width="3.5" height="12" rx="1" />
+            </svg>
+            <span class="btn-label-desktop">Pause</span>
+          </button>
+          <button
+            id="btn-mute"
+            type="button"
+            class="icon-btn"
+            aria-label="Mute sound effects (M)"
+            aria-pressed="false"
+          >
+            <svg id="icon-sound-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+            <svg id="icon-sound-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
+            </svg>
+            <span id="mute-label" class="btn-label-desktop">Sound On</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Title Overlay -->
+      <section
+        id="overlay-title"
+        class="overlay-backdrop"
+        aria-labelledby="title-heading"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div class="overlay-card">
+          <p class="overlay-kicker">Vandalur–Kelambakkam Road · Dusk Dash</p>
+          <h1 id="title-heading" class="overlay-title">Escape from Vandalur Tiger</h1>
+          <p class="overlay-subtitle">
+            Clutch your exam hall ticket and outrun the escaped Bengal tiger along the highway toward VIT Chennai.
+          </p>
+
+          <div class="legend-grid" aria-label="Obstacles and power-ups guide">
+            <div class="legend-item">
+              <span class="legend-swatch" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                  <rect x="2" y="8" width="20" height="7" rx="1.5" fill="#f59e0b" />
+                  <path d="M5 8l4 7M12 8l4 7M18 8l2 3.5" stroke="#111827" stroke-width="2.4" />
+                  <circle cx="12" cy="5" r="2.2" fill="#fbbf24" />
+                </svg>
+              </span>
+              <span class="legend-text">
+                <span class="legend-name">Barricades &amp; MTC 515/555</span>
+                <span class="legend-action">Jump over</span>
+              </span>
+            </div>
+
+            <div class="legend-item">
+              <span class="legend-swatch" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                  <rect x="5" y="4" width="14" height="5" rx="2" fill="#94a3b8" />
+                  <line x1="2" y1="4" x2="8" y2="4" stroke="#cbd5e1" stroke-width="2" />
+                  <line x1="16" y1="4" x2="22" y2="4" stroke="#cbd5e1" stroke-width="2" />
+                  <polygon points="12,9 6,21 18,21" fill="rgba(239,68,68,0.55)" />
+                </svg>
+              </span>
+              <span class="legend-text">
+                <span class="legend-name">Branches &amp; Thermal Drones</span>
+                <span class="legend-action">Slide under</span>
+              </span>
+            </div>
+
+            <div class="legend-item">
+              <span class="legend-swatch" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                  <path d="M7 9h10l-1.2 8a2 2 0 0 1-2 1.7h-3.6a2 2 0 0 1-2-1.7L7 9z" fill="#d97706" />
+                  <path d="M5.5 16.5h13a2.5 2.5 0 0 1-2.5 2.5H8a2.5 2.5 0 0 1-2.5-2.5z" fill="#fbbf24" />
+                  <path d="M9.5 6c0-1.5 1.2-2 1.2-3.5M14 6c0-1.5 1.2-2 1.2-3.5" stroke="#fde68a" stroke-width="1.6" stroke-linecap="round" />
+                </svg>
+              </span>
+              <span class="legend-text">
+                <span class="legend-name">Filter Coffee</span>
+                <span class="legend-action">3s turbo burst + 50 pts</span>
+              </span>
+            </div>
+
+            <div class="legend-item">
+              <span class="legend-swatch" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="9" fill="rgba(34,211,238,0.2)" stroke="#22d3ee" stroke-width="2" />
+                  <rect x="7.5" y="9" width="6.5" height="6" rx="1.2" fill="#22d3ee" />
+                  <polygon points="14.5,11 17.5,9.5 17.5,14.5 14.5,13" fill="#22d3ee" />
+                </svg>
+              </span>
+              <span class="legend-text">
+                <span class="legend-name">Online Class Link</span>
+                <span class="legend-action">Absorbs 1 obstacle hit</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="controls-row">
+            <span>
+              Jump: <span class="kbd">Space</span> / <span class="kbd">↑</span> / <span class="kbd">W</span> or Tap
+            </span>
+            <span>
+              Slide: <span class="kbd">↓</span> / <span class="kbd">S</span> or Swipe Down
+            </span>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-start" type="button" class="btn-primary">
+              Start Running
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section
+        id="overlay-pause"
+        class="overlay-backdrop"
+        aria-labelledby="pause-heading"
+        role="dialog"
+        aria-modal="true"
+        hidden
+      >
+        <div class="overlay-card">
+          <p class="overlay-kicker">Run Paused</p>
+          <h2 id="pause-heading" class="overlay-title">Catch Your Breath</h2>
+          <p class="overlay-subtitle">
+            The tiger is waiting just behind the Kelambakkam signal. Ready to keep sprinting?
+          </p>
+          <div class="btn-row">
+            <button id="btn-resume" type="button" class="btn-primary">Resume Run</button>
+            <button id="btn-pause-restart" type="button" class="btn-secondary">Restart</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section
+        id="overlay-gameover"
+        class="overlay-backdrop"
+        aria-labelledby="gameover-heading"
+        role="dialog"
+        aria-modal="true"
+        hidden
+      >
+        <div class="overlay-card">
+          <p class="overlay-kicker">Vandalur–Kelambakkam Highway</p>
+          <h2 id="gameover-heading" class="overlay-title">Caught near Vandalur Gate! Distance: 0 meters</h2>
+          <p id="gameover-tagline" class="overlay-subtitle">
+            Hall ticket confiscated by Forest Dept!
+          </p>
+
+          <div class="score-summary">
+            <div>
+              <span class="summary-stat-label">Distance</span>
+              <span id="over-distance" class="summary-stat-value">0 m</span>
+            </div>
+            <div>
+              <span class="summary-stat-label">Total Score</span>
+              <span id="over-total" class="summary-stat-value">0</span>
+            </div>
+            <div>
+              <span class="summary-stat-label">Best Distance</span>
+              <span id="over-best" class="summary-stat-value summary-stat-value--best">0 m</span>
+            </div>
+          </div>
+
+          <p id="over-new-best" class="new-best-note" hidden>
+            New Personal Best Distance!
+          </p>
+
+          <div class="btn-row">
+            <button id="btn-play-again" type="button" class="btn-primary">Play Again</button>
+            <button id="btn-share" type="button" class="btn-secondary">Share Score</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="toast-msg" class="toast-msg" role="status" aria-live="polite"></div>
+    </main>
+
+    <script>
+      (() => {
+        'use strict';
+
+        /**
+         * Centralized game tuning constants for physics, spawning, visuals, and scoring.
+         */
+        const CONFIG = {
+          STORAGE_BEST_KEY: 'vandalur_tiger_best_distance_v1',
+          STORAGE_MUTE_KEY: 'vandalur_tiger_muted_v1',
+          MIN_WORLD_W: 860,
+          BASE_WORLD_H: 520,
+          GROUND_RATIO: 0.76,
+          MIN_ROAD_HEIGHT: 108,
+          MAX_DT: 0.05,
+
+          // Speed & progression (world px/sec & meters conversion)
+          BASE_SPEED: 430,
+          MAX_SPEED: 880,
+          SPEED_RAMP_PER_SEC: 9.5,
+          COFFEE_SPEED_MULTIPLIER: 1.48,
+          PX_PER_METER: 26,
+          MILESTONE_METERS: 250,
+
+          // Player physics
+          PLAYER_STAND_W: 36,
+          PLAYER_STAND_H: 70,
+          PLAYER_SLIDE_W: 56,
+          PLAYER_SLIDE_H: 34,
+          GRAVITY: 2380,
+          JUMP_VELOCITY: -865,
+          JUMP_CUT_MULTIPLIER: 0.56,
+          FAST_FALL_VELOCITY: 760,
+          JUMP_BUFFER_SEC: 0.12,
+          SLIDE_DURATION_SEC: 0.66,
+
+          // Tiger chase behavior
+          TIGER_REST_PROXIMITY: 0.25,
+          TIGER_COFFEE_PROXIMITY: 0.05,
+          TIGER_SHIELD_HIT_PROXIMITY: 0.74,
+          TIGER_RECOVERY_RATE: 0.075,
+
+          // Power-ups & grace
+          COFFEE_DURATION_SEC: 3.0,
+          COFFEE_BONUS_POINTS: 50,
+          POST_SHIELD_GRACE_SEC: 0.9,
+
+          // Fair obstacle spacing
+          MIN_SPAWN_GAP_TIME: 0.88,
+          MAX_SPAWN_GAP_TIME: 1.52,
+          POWERUP_SPAWN_INTERVAL_MIN: 6.5,
+          POWERUP_SPAWN_INTERVAL_MAX: 10.5
+        };
+
+        const FUNNY_TAGLINES = [
+          'Hall ticket confiscated by Forest Dept!',
+          'Missed attendance by 200 meters!',
+          'The tiger just wanted a sip of your Filter Coffee!',
+          '515 MTC Bus left right as you tripped!',
+          'Thermal drone logged your sprint speed for research!',
+          'So close to the VIT Chennai arch, yet so far!',
+          'Online class link buffered at the worst possible second!'
+        ];
+
+        const GameState = {
+          TITLE: 'TITLE',
+          PLAYING: 'PLAYING',
+          PAUSED: 'PAUSED',
+          CATCHING: 'CATCHING',
+          GAME_OVER: 'GAME_OVER'
+        };
+
+        /**
+         * Safely reads a string value from localStorage with fallback.
+         * @param {string} key
+         * @param {string} fallback
+         * @returns {string}
+         */
+        function safeStorageGet(key, fallback) {
+          try {
+            const val = window.localStorage.getItem(key);
+            return val !== null ? val : fallback;
+          } catch {
+            return fallback;
+          }
+        }
+
+        /**
+         * Safely writes a string value to localStorage.
+         * @param {string} key
+         * @param {string} value
+         */
+        function safeStorageSet(key, value) {
+          try {
+            window.localStorage.setItem(key, value);
+          } catch {
+            // Ignore storage quota or restricted context errors
+          }
+        }
+
+        /**
+         * Synthesizes retro arcade sound effects using the Web Audio API (zero external assets).
+         */
+        class ArcadeAudio {
+          constructor() {
+            this.ctx = null;
+            this.muted = safeStorageGet(CONFIG.STORAGE_MUTE_KEY, '0') === '1';
+          }
+
+          /**
+           * Lazily creates or resumes the AudioContext on user gesture.
+           */
+          unlock() {
+            if (this.muted) return;
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            if (!this.ctx) {
+              this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+          }
+
+          /**
+           * Toggles mute state and persists preference.
+           * @returns {boolean} New muted state
+           */
+          toggleMute() {
+            this.muted = !this.muted;
+            safeStorageSet(CONFIG.STORAGE_MUTE_KEY, this.muted ? '1' : '0');
+            if (!this.muted) {
+              this.unlock();
+            }
+            return this.muted;
+          }
+
+          /** @private */
+          _canPlay() {
+            return !this.muted && this.ctx && this.ctx.state === 'running';
+          }
+
+          playJump() {
+            if (!this._canPlay()) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(560, now + 0.13);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.16);
+          }
+
+          playSlide() {
+            if (!this._canPlay()) return;
+            const now = this.ctx.currentTime;
+            const bufferSize = Math.floor(this.ctx.sampleRate * 0.16);
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+            }
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(950, now);
+            filter.frequency.exponentialRampToValueAtTime(320, now + 0.16);
+            filter.Q.value = 1.4;
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            noise.start(now);
+          }
+
+          playCoffee() {
+            if (!this._canPlay()) return;
+            const now = this.ctx.currentTime;
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((freq, idx) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              const t = now + idx * 0.055;
+              osc.type = 'square';
+              osc.frequency.setValueAtTime(freq, t);
+              gain.gain.setValueAtTime(0.075, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.15);
+            });
+          }
+
+          playShieldOn() {
+            if (!this._canPlay()) return;
+            const now = this.ctx.currentTime;
+            [440, 554.37, 659.25].forEach((freq, idx) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              const t = now + idx * 0.04;
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, t);
+              osc.frequency.exponentialRampToValueAtTime(freq * 1.12, t + 0.18);
+              gain.gain.setValueAtTime(0.11, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.24);
+            });
+          }
+
+          playShieldShatter() {
+            if (!this._canPlay()) return;
+            const now = this.ctx.currentTime;
+            [920, 620, 410, 260].forEach((freq, idx) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              const t = now + idx * 0.035;
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(freq, t);
+              osc.frequency.exponentialRampToValueAtTime(freq * 0.65, t + 0.11);
+              gain.gain.setValueAtTime(0.085, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.13);
+            });
+          }
+
+          playMilestone() {
+            if (!this._canPlay()) return;
+            const now = this.ctx.currentTime;
+            [880, 1174.66].forEach((freq, idx) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              const t = now + idx * 0.09;
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, t);
+              gain.gain.setValueAtTime(0.11, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.26);
+            });
+          }
+
+          playRoar() {
+            if (!this._canPlay()) return;
+            const now = this.ctx.currentTime;
+
+            // Deep growling sawtooth sweep
+            const osc = this.ctx.createOscillator();
+            const oscGain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(145, now);
+            osc.frequency.exponentialRampToValueAtTime(52, now + 0.55);
+            oscGain.gain.setValueAtTime(0.19, now);
+            oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+            osc.connect(oscGain);
+            oscGain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.62);
+
+            // Breath roar filtered noise
+            const bufferSize = Math.floor(this.ctx.sampleRate * 0.55);
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 0.7);
+            }
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(750, now);
+            filter.frequency.exponentialRampToValueAtTime(180, now + 0.55);
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(0.22, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+            noise.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(this.ctx.destination);
+            noise.start(now);
+          }
+        }
+
+        // DOM Elements
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const announcer = document.getElementById('live-announcer');
+
+        const hudDistance = document.getElementById('hud-distance');
+        const hudBonus = document.getElementById('hud-bonus');
+        const hudBest = document.getElementById('hud-best');
+        const hudPowerups = document.getElementById('hud-powerups');
+
+        const btnPause = document.getElementById('btn-pause');
+        const btnMute = document.getElementById('btn-mute');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+        const muteLabel = document.getElementById('mute-label');
+
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlayPause = document.getElementById('overlay-pause');
+        const overlayGameOver = document.getElementById('overlay-gameover');
+
+        const btnStart = document.getElementById('btn-start');
+        const btnResume = document.getElementById('btn-resume');
+        const btnPauseRestart = document.getElementById('btn-pause-restart');
+        const btnPlayAgain = document.getElementById('btn-play-again');
+        const btnShare = document.getElementById('btn-share');
+
+        const gameOverHeading = document.getElementById('gameover-heading');
+        const gameOverTagline = document.getElementById('gameover-tagline');
+        const overDistance = document.getElementById('over-distance');
+        const overTotal = document.getElementById('over-total');
+        const overBest = document.getElementById('over-best');
+        const overNewBest = document.getElementById('over-new-best');
+        const toastMsg = document.getElementById('toast-msg');
+
+        const audio = new ArcadeAudio();
+
+        // Viewport & World coordinate state
+        const view = {
+          cssW: window.innerWidth,
+          cssH: window.innerHeight,
+          dpr: Math.min(window.devicePixelRatio || 1, 2),
+          scale: 1,
+          worldW: 960,
+          worldH: 540,
+          groundY: 410
+        };
+
+        /**
+         * Recalculates canvas DPR resolution and logical world bounds.
+         */
+        function handleResize() {
+          view.cssW = Math.max(320, window.innerWidth);
+          view.cssH = Math.max(320, window.innerHeight);
+          view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+          canvas.width = Math.round(view.cssW * view.dpr);
+          canvas.height = Math.round(view.cssH * view.dpr);
+
+          view.scale = Math.min(view.cssW / CONFIG.MIN_WORLD_W, view.cssH / CONFIG.BASE_WORLD_H);
+          view.worldW = view.cssW / view.scale;
+          view.worldH = view.cssH / view.scale;
+          view.groundY = Math.min(view.worldH * CONFIG.GROUND_RATIO, view.worldH - CONFIG.MIN_ROAD_HEIGHT);
+        }
+
+        // Game State
+        const state = {
+          mode: GameState.TITLE,
+          time: 0,
+          runTime: 0,
+          speed: CONFIG.BASE_SPEED,
+          distancePx: 0,
+          distanceMeters: 0,
+          bonusScore: 0,
+          bestDistance: Math.max(0, parseInt(safeStorageGet(CONFIG.STORAGE_BEST_KEY, '0'), 10) || 0),
+          nextMilestone: CONFIG.MILESTONE_METERS,
+          milestoneFlashTimer: 0,
+          milestoneText: '',
+          screenShake: 0,
+          catchTimer: 0,
+          taglineIndex: 0,
+
+          // Parallax offsets
+          scrollHills: 0,
+          scrollPalms: 0,
+          scrollSigns: 0,
+          scrollRoad: 0,
+
+          // Player
+          player: {
+            x: 245,
+            y: 0, // offset above ground (0 = standing on ground, negative = airborne)
+            vy: 0,
+            isGrounded: true,
+            isSliding: false,
+            slideTimer: 0,
+            slideBuffered: false,
+            jumpBufferTimer: 0,
+            jumpHeld: false,
+            runPhase: 0,
+            coffeeTimer: 0,
+            hasShield: false,
+            graceTimer: 0
+          },
+
+          // Tiger
+          tiger: {
+            proximity: CONFIG.TIGER_REST_PROXIMITY,
+            phase: 0
+          },
+
+          // Spawners & entities
+          spawnTimer: 1.0,
+          powerupTimer: 5.5,
+          lastObstacleType: '',
+          busRouteToggle: false,
+          obstacles: [],
+          collectibles: [],
+          particles: [],
+          stars: []
+        };
+
+        // Pre-generate twilight stars
+        for (let i = 0; i < 42; i++) {
+          state.stars.push({
+            rx: Math.random(),
+            ry: 0.05 + Math.random() * 0.42,
+            size: 1 + Math.random() * 1.6,
+            twinklePhase: Math.random() * Math.PI * 2
+          });
+        }
+
+        /**
+         * Announces important status events for screen readers.
+         * @param {string} msg
+         */
+        function announce(msg) {
+          announcer.textContent = msg;
+        }
+
+        let toastTimerId = null;
+        /**
+         * Shows a brief toast notification at the bottom of the screen.
+         * @param {string} text
+         */
+        function showToast(text) {
+          toastMsg.textContent = text;
+          toastMsg.classList.add('is-visible');
+          if (toastTimerId) clearTimeout(toastTimerId);
+          toastTimerId = setTimeout(() => {
+            toastMsg.classList.remove('is-visible');
+          }, 2200);
+        }
+
+        /**
+         * Syncs mute button icon and accessibility label.
+         */
+        function updateMuteUI() {
+          const muted = audio.muted;
+          iconSoundOn.hidden = muted;
+          iconSoundOff.hidden = !muted;
+          muteLabel.textContent = muted ? 'Muted' : 'Sound On';
+          btnMute.setAttribute('aria-pressed', String(muted));
+          btnMute.setAttribute('aria-label', muted ? 'Unmute sound effects (M)' : 'Mute sound effects (M)');
+        }
+
+        let lastHudDist = -1;
+        let lastHudBonus = -1;
+        let lastHudBest = -1;
+        let lastCoffeeText = '';
+        let lastHasShield = false;
+
+        const coffeeBadge = document.createElement('span');
+        coffeeBadge.className = 'powerup-readout powerup-readout--coffee';
+        const shieldBadge = document.createElement('span');
+        shieldBadge.className = 'powerup-readout powerup-readout--shield';
+        shieldBadge.textContent = 'Class Shield Active';
+
+        /**
+         * Updates top HUD counters and active power-up indicators without unnecessary DOM churn.
+         */
+        function updateHUD() {
+          if (state.distanceMeters !== lastHudDist) {
+            lastHudDist = state.distanceMeters;
+            hudDistance.textContent = state.distanceMeters + ' m';
+          }
+          if (state.bonusScore !== lastHudBonus) {
+            lastHudBonus = state.bonusScore;
+            hudBonus.textContent = '+' + state.bonusScore;
+          }
+          if (state.bestDistance !== lastHudBest) {
+            lastHudBest = state.bestDistance;
+            hudBest.textContent = state.bestDistance + ' m';
+          }
+
+          const coffeeText =
+            state.player.coffeeTimer > 0 ? 'Coffee Turbo ' + state.player.coffeeTimer.toFixed(1) + 's' : '';
+          if (coffeeText !== lastCoffeeText) {
+            lastCoffeeText = coffeeText;
+            if (coffeeText) {
+              coffeeBadge.textContent = coffeeText;
+              if (!coffeeBadge.parentNode) hudPowerups.appendChild(coffeeBadge);
+            } else if (coffeeBadge.parentNode) {
+              hudPowerups.removeChild(coffeeBadge);
+            }
+          }
+
+          if (state.player.hasShield !== lastHasShield) {
+            lastHasShield = state.player.hasShield;
+            if (lastHasShield) {
+              if (!shieldBadge.parentNode) hudPowerups.appendChild(shieldBadge);
+            } else if (shieldBadge.parentNode) {
+              hudPowerups.removeChild(shieldBadge);
+            }
+          }
+        }
+
+        /**
+         * Resets all gameplay variables for a fresh run.
+         */
+        function startNewRun() {
+          audio.unlock();
+          state.mode = GameState.PLAYING;
+          state.runTime = 0;
+          state.speed = CONFIG.BASE_SPEED;
+          state.distancePx = 0;
+          state.distanceMeters = 0;
+          state.bonusScore = 0;
+          state.nextMilestone = CONFIG.MILESTONE_METERS;
+          state.milestoneFlashTimer = 0;
+          state.screenShake = 0;
+          state.catchTimer = 0;
+
+          const p = state.player;
+          p.y = 0;
+          p.vy = 0;
+          p.isGrounded = true;
+          p.isSliding = false;
+          p.slideTimer = 0;
+          p.slideBuffered = false;
+          p.jumpBufferTimer = 0;
+          p.jumpHeld = false;
+          p.runPhase = 0;
+          p.coffeeTimer = 0;
+          p.hasShield = false;
+          p.graceTimer = 0;
+
+          state.tiger.proximity = CONFIG.TIGER_REST_PROXIMITY;
+          state.tiger.phase = 0;
+
+          state.obstacles = [];
+          state.collectibles = [];
+          state.particles = [];
+          state.spawnTimer = 0.85;
+          state.powerupTimer = 4.2;
+          state.lastObstacleType = '';
+
+          overlayTitle.hidden = true;
+          overlayPause.hidden = true;
+          overlayGameOver.hidden = true;
+          btnPause.hidden = false;
+
+          updateHUD();
+          announce('Run started! Escape the Vandalur tiger.');
+        }
+
+        /**
+         * Toggles between PLAYING and PAUSED states.
+         */
+        function togglePause() {
+          if (state.mode === GameState.PLAYING) {
+            state.mode = GameState.PAUSED;
+            overlayPause.hidden = false;
+            btnResume.focus();
+            announce('Game paused.');
+          } else if (state.mode === GameState.PAUSED) {
+            state.mode = GameState.PLAYING;
+            overlayPause.hidden = true;
+            announce('Game resumed.');
+          }
+        }
+
+        /**
+         * Transitions into the dramatic Tiger Catch -> Game Over sequence.
+         */
+        function triggerCatchSequence() {
+          state.mode = GameState.CATCHING;
+          state.catchTimer = 0.38;
+          state.screenShake = 14;
+          audio.playRoar();
+        }
+
+        /**
+         * Finalizes run scores, persists high score, and shows Game Over overlay.
+         */
+        function showGameOver() {
+          state.mode = GameState.GAME_OVER;
+          btnPause.hidden = true;
+
+          let isNewBest = false;
+          if (state.distanceMeters > state.bestDistance) {
+            state.bestDistance = state.distanceMeters;
+            safeStorageSet(CONFIG.STORAGE_BEST_KEY, String(state.bestDistance));
+            isNewBest = true;
+          }
+
+          const totalScore = state.distanceMeters + state.bonusScore;
+          const tagline = FUNNY_TAGLINES[state.taglineIndex % FUNNY_TAGLINES.length];
+          state.taglineIndex++;
+
+          gameOverHeading.textContent = 'Caught near Vandalur Gate! Distance: ' + state.distanceMeters + ' meters';
+          gameOverTagline.textContent = tagline;
+          overDistance.textContent = state.distanceMeters + ' m';
+          overTotal.textContent = String(totalScore);
+          overBest.textContent = state.bestDistance + ' m';
+          overNewBest.hidden = !isNewBest;
+
+          updateHUD();
+          overlayGameOver.hidden = false;
+          btnPlayAgain.focus();
+          announce('Game over. Caught near Vandalur Gate at ' + state.distanceMeters + ' meters.');
+        }
+
+        // Particle helpers
+        function spawnParticles(x, y, count, color, speedMin, speedMax, lifeMin, lifeMax, sizeMin, sizeMax, gravity = 600) {
+          for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const spd = speedMin + Math.random() * (speedMax - speedMin);
+            state.particles.push({
+              x,
+              y,
+              vx: Math.cos(angle) * spd,
+              vy: Math.sin(angle) * spd - 60,
+              life: lifeMin + Math.random() * (lifeMax - lifeMin),
+              maxLife: lifeMax,
+              size: sizeMin + Math.random() * (sizeMax - sizeMin),
+              color,
+              gravity
+            });
+          }
+        }
+
+        function spawnDustParticle(x, y) {
+          state.particles.push({
+            x: x + (Math.random() - 0.5) * 14,
+            y: y - 3,
+            vx: -110 - Math.random() * 90,
+            vy: -25 - Math.random() * 55,
+            life: 0.28 + Math.random() * 0.2,
+            maxLife: 0.48,
+            size: 3 + Math.random() * 4,
+            color: 'rgba(203, 213, 225, 0.55)',
+            gravity: -20
+          });
+        }
+
+        // Input Actions
+        function requestJump() {
+          if (state.mode !== GameState.PLAYING) return;
+          audio.unlock();
+          const p = state.player;
+          p.jumpHeld = true;
+          p.jumpBufferTimer = CONFIG.JUMP_BUFFER_SEC;
+        }
+
+        function releaseJump() {
+          const p = state.player;
+          p.jumpHeld = false;
+          if (!p.isGrounded && p.vy < -280) {
+            p.vy *= CONFIG.JUMP_CUT_MULTIPLIER;
+          }
+        }
+
+        function requestSlide() {
+          if (state.mode !== GameState.PLAYING) return;
+          audio.unlock();
+          const p = state.player;
+          if (p.isGrounded) {
+            if (!p.isSliding) {
+              p.isSliding = true;
+              p.slideTimer = CONFIG.SLIDE_DURATION_SEC;
+              audio.playSlide();
+            } else {
+              // Refresh slight extension on explicit tap
+              p.slideTimer = Math.max(p.slideTimer, 0.35);
+            }
+          } else {
+            p.vy = Math.max(p.vy, CONFIG.FAST_FALL_VELOCITY);
+            p.slideBuffered = true;
+          }
+        }
+
+        // Keyboard Listeners
+        window.addEventListener('keydown', (e) => {
+          const code = e.code;
+
+          if (code === 'KeyM') {
+            audio.toggleMute();
+            updateMuteUI();
+            return;
+          }
+
+          if (code === 'KeyP' || code === 'Escape') {
+            if (state.mode === GameState.PLAYING || state.mode === GameState.PAUSED) {
+              e.preventDefault();
+              togglePause();
+            }
+            return;
+          }
+
+          if (state.mode === GameState.TITLE) {
+            if (code === 'Enter' || code === 'Space') {
+              e.preventDefault();
+              startNewRun();
+            }
+            return;
+          }
+
+          if (state.mode === GameState.GAME_OVER) {
+            if (code === 'Enter' || code === 'Space') {
+              // Avoid double-triggering if focus is already on Share button
+              if (document.activeElement === btnShare) return;
+              e.preventDefault();
+              startNewRun();
+            }
+            return;
+          }
+
+          if (state.mode !== GameState.PLAYING) return;
+
+          if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+            e.preventDefault();
+            if (!e.repeat) {
+              requestJump();
+            }
+          } else if (code === 'ArrowDown' || code === 'KeyS') {
+            e.preventDefault();
+            if (!e.repeat) {
+              requestSlide();
+            }
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            releaseJump();
+          }
+        });
+
+        // Mobile Touch & Pointer Listeners on Canvas
+        let touchStartY = 0;
+        let touchStartX = 0;
+        let touchHandledSwipe = false;
+
+        canvas.addEventListener('touchstart', (e) => {
+          if (state.mode !== GameState.PLAYING) return;
+          e.preventDefault();
+          audio.unlock();
+          const t = e.changedTouches[0];
+          touchStartY = t.clientY;
+          touchStartX = t.clientX;
+          touchHandledSwipe = false;
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+          if (state.mode !== GameState.PLAYING || touchHandledSwipe) return;
+          e.preventDefault();
+          const t = e.changedTouches[0];
+          const dy = t.clientY - touchStartY;
+          const dx = t.clientX - touchStartX;
+          if (Math.abs(dy) > 26 && Math.abs(dy) > Math.abs(dx) * 0.8) {
+            touchHandledSwipe = true;
+            if (dy > 0) {
+              requestSlide();
+            } else {
+              requestJump();
+            }
+          }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+          if (state.mode !== GameState.PLAYING) return;
+          e.preventDefault();
+          if (!touchHandledSwipe) {
+            requestJump();
+            setTimeout(releaseJump, 150);
+          } else {
+            releaseJump();
+          }
+        }, { passive: false });
+
+        canvas.addEventListener('mousedown', (e) => {
+          if (state.mode !== GameState.PLAYING || e.button !== 0) return;
+          requestJump();
+        });
+
+        window.addEventListener('mouseup', () => {
+          releaseJump();
+        });
+
+        // UI Button Listeners
+        btnStart.addEventListener('click', startNewRun);
+        btnResume.addEventListener('click', togglePause);
+        btnPauseRestart.addEventListener('click', startNewRun);
+        btnPlayAgain.addEventListener('click', startNewRun);
+        btnPause.addEventListener('click', togglePause);
+
+        btnMute.addEventListener('click', () => {
+          audio.toggleMute();
+          updateMuteUI();
+        });
+
+        btnShare.addEventListener('click', async () => {
+          const shareText =
+            'I ran ' +
+            state.distanceMeters +
+            ' meters (Score: ' +
+            (state.distanceMeters + state.bonusScore) +
+            ') in Escape from Vandalur Tiger! Can you beat the Bengal tiger to VIT Chennai?';
+
+          if (navigator.share) {
+            try {
+              await navigator.share({
+                title: 'Escape from Vandalur Tiger',
+                text: shareText
+              });
+              return;
+            } catch (err) {
+              if (err && err.name === 'AbortError') return;
+            }
+          }
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(shareText);
+              showToast('Copied!');
+              return;
+            } catch {
+              // Fallback below
+            }
+          }
+
+          showToast('Score: ' + state.distanceMeters + 'm ready to share!');
+        });
+
+        /**
+         * Spawns a fair obstacle with distinct visual telegraphing.
+         */
+        function spawnObstacle() {
+          const types = ['barricade', 'bus', 'branch', 'drone'];
+          // Avoid repeating the same heavy obstacle 3x or bus->bus back-to-back too closely
+          let candidates = types;
+          if (state.lastObstacleType === 'bus') {
+            candidates = ['barricade', 'branch', 'drone'];
+          }
+          const type = candidates[Math.floor(Math.random() * candidates.length)];
+          state.lastObstacleType = type;
+
+          const spawnX = view.worldW + 90;
+          if (type === 'barricade') {
+            state.obstacles.push({
+              type: 'barricade',
+              x: spawnX,
+              w: 58,
+              h: 54,
+              blinkPhase: Math.random() * Math.PI * 2
+            });
+          } else if (type === 'bus') {
+            state.busRouteToggle = !state.busRouteToggle;
+            state.obstacles.push({
+              type: 'bus',
+              x: spawnX,
+              w: 150,
+              h: 94,
+              route: state.busRouteToggle ? '515' : '555'
+            });
+          } else if (type === 'branch') {
+            state.obstacles.push({
+              type: 'branch',
+              x: spawnX,
+              w: 112,
+              clearance: 46, // slide is 34px tall, stand is 70px tall
+              swayPhase: Math.random() * Math.PI * 2
+            });
+          } else {
+            state.obstacles.push({
+              type: 'drone',
+              x: spawnX,
+              w: 68,
+              clearance: 46,
+              bobPhase: Math.random() * Math.PI * 2
+            });
+          }
+        }
+
+        /**
+         * Spawns either a Filter Coffee tumbler or Online Class shield badge in a safe lane.
+         */
+        function spawnCollectible() {
+          const isCoffee = Math.random() < 0.56;
+          const kind = isCoffee ? 'coffee' : 'shield';
+          const spawnX = view.worldW + 70;
+
+          // Check nearby obstacle so collectible is placed in an inviting, reachable spot
+          const lastObs = state.obstacles[state.obstacles.length - 1];
+          let heightOffset = Math.random() < 0.5 ? 58 : 132;
+          if (lastObs && Math.abs(spawnX - (lastObs.x + lastObs.w * 0.5)) < 130) {
+            if (lastObs.type === 'barricade' || lastObs.type === 'bus') {
+              heightOffset = 148;
+            } else {
+              heightOffset = 30;
+            }
+          }
+
+          state.collectibles.push({
+            kind,
+            x: spawnX,
+            baseYOffset: heightOffset,
+            r: 20,
+            bobPhase: Math.random() * Math.PI * 2
+          });
+        }
+
+        /**
+         * Returns the player's fair inner collision box in world space.
+         */
+        function getPlayerHitbox() {
+          const p = state.player;
+          const groundY = view.groundY;
+          if (p.isSliding && p.isGrounded) {
+            return {
+              x: p.x - CONFIG.PLAYER_SLIDE_W * 0.38,
+              y: groundY - CONFIG.PLAYER_SLIDE_H + 3,
+              w: CONFIG.PLAYER_SLIDE_W * 0.76,
+              h: CONFIG.PLAYER_SLIDE_H - 4
+            };
+          }
+          return {
+            x: p.x - CONFIG.PLAYER_STAND_W * 0.34,
+            y: groundY + p.y - CONFIG.PLAYER_STAND_H + 6,
+            w: CONFIG.PLAYER_STAND_W * 0.68,
+            h: CONFIG.PLAYER_STAND_H - 8
+          };
+        }
+
+        /**
+         * Returns an obstacle's fair inner collision box in world space.
+         */
+        function getObstacleHitbox(obs) {
+          const groundY = view.groundY;
+          if (obs.type === 'barricade') {
+            return { x: obs.x + 8, y: groundY - obs.h + 8, w: obs.w - 16, h: obs.h - 8 };
+          }
+          if (obs.type === 'bus') {
+            return { x: obs.x + 10, y: groundY - obs.h + 10, w: obs.w - 20, h: obs.h - 10 };
+          }
+          // branch & drone (slide under!)
+          return {
+            x: obs.x + 10,
+            y: groundY - 210,
+            w: obs.w - 20,
+            h: 210 - obs.clearance
+          };
+        }
+
+        function rectsOverlap(a, b) {
+          return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+        }
+
+        /**
+         * Advances simulation state by clamped delta time dt.
+         * @param {number} dt
+         */
+        function update(dt) {
+          state.time += dt;
+
+          if (state.screenShake > 0) {
+            state.screenShake = Math.max(0, state.screenShake - dt * 42);
+          }
+
+          if (state.mode === GameState.TITLE) {
+            // Gentle idle road & character preview animation
+            const previewSpeed = 240;
+            state.scrollHills += previewSpeed * 0.08 * dt;
+            state.scrollPalms += previewSpeed * 0.22 * dt;
+            state.scrollSigns += previewSpeed * 0.55 * dt;
+            state.scrollRoad += previewSpeed * dt;
+            state.player.runPhase += dt * 11;
+            state.tiger.phase += dt * 10;
+            return;
+          }
+
+          if (state.mode === GameState.PAUSED || state.mode === GameState.GAME_OVER) {
+            return;
+          }
+
+          if (state.mode === GameState.CATCHING) {
+            state.catchTimer -= dt;
+            state.tiger.proximity = Math.min(1.0, state.tiger.proximity + dt * 2.8);
+            state.tiger.phase += dt * 18;
+            updateParticles(dt);
+            if (state.catchTimer <= 0) {
+              showGameOver();
+            }
+            return;
+          }
+
+          // PLAYING mode
+          state.runTime += dt;
+          const p = state.player;
+
+          // Speed & Coffee Turbo
+          const baseRampSpeed = Math.min(CONFIG.MAX_SPEED, CONFIG.BASE_SPEED + state.runTime * CONFIG.SPEED_RAMP_PER_SEC);
+          const isCoffee = p.coffeeTimer > 0;
+          if (isCoffee) {
+            p.coffeeTimer = Math.max(0, p.coffeeTimer - dt);
+          }
+          if (p.graceTimer > 0) {
+            p.graceTimer = Math.max(0, p.graceTimer - dt);
+          }
+
+          state.speed = isCoffee ? baseRampSpeed * CONFIG.COFFEE_SPEED_MULTIPLIER : baseRampSpeed;
+
+          // Distance & Milestones
+          state.distancePx += state.speed * dt;
+          const newMeters = Math.floor(state.distancePx / CONFIG.PX_PER_METER);
+          if (newMeters > state.distanceMeters) {
+            state.distanceMeters = newMeters;
+            if (state.distanceMeters >= state.nextMilestone) {
+              state.milestoneText = state.nextMilestone + 'm Milestone!';
+              state.milestoneFlashTimer = 1.6;
+              state.nextMilestone += CONFIG.MILESTONE_METERS;
+              audio.playMilestone();
+              announce(state.milestoneText);
+            }
+          }
+          if (state.milestoneFlashTimer > 0) {
+            state.milestoneFlashTimer = Math.max(0, state.milestoneFlashTimer - dt);
+          }
+
+          // Parallax scrolling
+          state.scrollHills += state.speed * 0.08 * dt;
+          state.scrollPalms += state.speed * 0.24 * dt;
+          state.scrollSigns += state.speed * 0.62 * dt;
+          state.scrollRoad += state.speed * dt;
+
+          // Player Jump Buffer & Execution
+          if (p.jumpBufferTimer > 0) {
+            p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
+          }
+          if (p.jumpBufferTimer > 0 && p.isGrounded) {
+            p.isGrounded = false;
+            p.isSliding = false;
+            p.slideTimer = 0;
+            p.vy = CONFIG.JUMP_VELOCITY;
+            p.jumpBufferTimer = 0;
+            audio.playJump();
+            spawnDustParticle(p.x - 6, view.groundY);
+            spawnDustParticle(p.x + 6, view.groundY);
+          }
+
+          // Player Vertical Physics
+          if (!p.isGrounded) {
+            p.vy += CONFIG.GRAVITY * dt;
+            p.y += p.vy * dt;
+            if (p.y >= 0) {
+              p.y = 0;
+              p.vy = 0;
+              p.isGrounded = true;
+              if (p.slideBuffered) {
+                p.isSliding = true;
+                p.slideTimer = CONFIG.SLIDE_DURATION_SEC;
+                p.slideBuffered = false;
+                audio.playSlide();
+              } else {
+                spawnDustParticle(p.x, view.groundY);
+              }
+            }
+          }
+
+          // Player Slide Timer
+          if (p.isSliding) {
+            p.slideTimer -= dt;
+            if (Math.random() < dt * 28) {
+              spawnDustParticle(p.x - 16, view.groundY);
+            }
+            if (p.slideTimer <= 0) {
+              p.isSliding = false;
+              p.slideTimer = 0;
+            }
+          }
+
+          // Run animation & coffee trail particles
+          p.runPhase += dt * (state.speed / 36);
+          if (isCoffee && Math.random() < dt * 35) {
+            state.particles.push({
+              x: p.x - 18,
+              y: view.groundY + p.y - 26 + (Math.random() - 0.5) * 26,
+              vx: -state.speed * 0.45,
+              vy: (Math.random() - 0.5) * 30,
+              life: 0.25,
+              maxLife: 0.25,
+              size: 4 + Math.random() * 4,
+              color: Math.random() < 0.5 ? '#fbbf24' : '#f59e0b',
+              gravity: 0
+            });
+          }
+
+          // Tiger Proximity Dynamics
+          const targetProximity = isCoffee ? CONFIG.TIGER_COFFEE_PROXIMITY : CONFIG.TIGER_REST_PROXIMITY;
+          if (state.tiger.proximity > targetProximity) {
+            state.tiger.proximity = Math.max(targetProximity, state.tiger.proximity - CONFIG.TIGER_RECOVERY_RATE * dt);
+          } else {
+            state.tiger.proximity = Math.min(targetProximity, state.tiger.proximity + CONFIG.TIGER_RECOVERY_RATE * 1.6 * dt);
+          }
+          state.tiger.phase += dt * (state.speed / 40);
+
+          // Spawn Obstacles (scaled by speed so minimum distance is always fair)
+          state.spawnTimer -= dt;
+          if (state.spawnTimer <= 0) {
+            spawnObstacle();
+            const speedFactor = CONFIG.BASE_SPEED / state.speed;
+            const minGap = CONFIG.MIN_SPAWN_GAP_TIME * (0.65 + 0.35 * speedFactor);
+            const maxGap = CONFIG.MAX_SPAWN_GAP_TIME * (0.6 + 0.4 * speedFactor);
+            state.spawnTimer = minGap + Math.random() * (maxGap - minGap);
+          }
+
+          // Spawn Collectibles
+          state.powerupTimer -= dt;
+          if (state.powerupTimer <= 0) {
+            spawnCollectible();
+            state.powerupTimer =
+              CONFIG.POWERUP_SPAWN_INTERVAL_MIN +
+              Math.random() * (CONFIG.POWERUP_SPAWN_INTERVAL_MAX - CONFIG.POWERUP_SPAWN_INTERVAL_MIN);
+          }
+
+          // Move & Collide Obstacles
+          const playerBox = getPlayerHitbox();
+          for (let i = state.obstacles.length - 1; i >= 0; i--) {
+            const obs = state.obstacles[i];
+            obs.x -= state.speed * dt;
+            if (obs.blinkPhase !== undefined) obs.blinkPhase += dt * 7;
+            if (obs.swayPhase !== undefined) obs.swayPhase += dt * 3;
+            if (obs.bobPhase !== undefined) obs.bobPhase += dt * 4;
+
+            if (obs.x + obs.w < -120) {
+              state.obstacles.splice(i, 1);
+              continue;
+            }
+
+            // Check collision (Coffee gives invulnerability trail!)
+            if (!isCoffee && p.graceTimer <= 0) {
+              const obsBox = getObstacleHitbox(obs);
+              if (rectsOverlap(playerBox, obsBox)) {
+                if (p.hasShield) {
+                  p.hasShield = false;
+                  p.graceTimer = CONFIG.POST_SHIELD_GRACE_SEC;
+                  state.tiger.proximity = CONFIG.TIGER_SHIELD_HIT_PROXIMITY;
+                  state.screenShake = 8;
+                  audio.playShieldShatter();
+                  spawnParticles(p.x, view.groundY + p.y - 34, 22, '#22d3ee', 90, 290, 0.25, 0.55, 3, 6, 420);
+                  state.obstacles.splice(i, 1);
+                  announce('Shield absorbed hit! Tiger surged closer.');
+                } else {
+                  triggerCatchSequence();
+                  return;
+                }
+              }
+            }
+          }
+
+          // Move & Collect Power-Ups
+          for (let i = state.collectibles.length - 1; i >= 0; i--) {
+            const c = state.collectibles[i];
+            c.x -= state.speed * dt;
+            c.bobPhase += dt * 4.5;
+
+            if (c.x < -80) {
+              state.collectibles.splice(i, 1);
+              continue;
+            }
+
+            const cy = view.groundY - c.baseYOffset + Math.sin(c.bobPhase) * 6;
+            const cBox = { x: c.x - c.r, y: cy - c.r, w: c.r * 2, h: c.r * 2 };
+            if (rectsOverlap(playerBox, cBox)) {
+              if (c.kind === 'coffee') {
+                p.coffeeTimer = CONFIG.COFFEE_DURATION_SEC;
+                state.bonusScore += CONFIG.COFFEE_BONUS_POINTS;
+                audio.playCoffee();
+                spawnParticles(c.x, cy, 16, '#fbbf24', 70, 220, 0.25, 0.5, 3, 5, 220);
+                announce('Filter Coffee Turbo! Speed boost and plus 50 bonus points.');
+              } else {
+                p.hasShield = true;
+                audio.playShieldOn();
+                spawnParticles(c.x, cy, 16, '#22d3ee', 70, 210, 0.25, 0.5, 3, 5, 180);
+                announce('Online Class Link shield activated.');
+              }
+              state.collectibles.splice(i, 1);
+            }
+          }
+
+          updateParticles(dt);
+          updateHUD();
+        }
+
+        function updateParticles(dt) {
+          for (let i = state.particles.length - 1; i >= 0; i--) {
+            const pt = state.particles[i];
+            pt.life -= dt;
+            if (pt.life <= 0) {
+              state.particles.splice(i, 1);
+              continue;
+            }
+            pt.vy += pt.gravity * dt;
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+          }
+        }
+
+        // ==================== RENDERING ====================
+
+        /**
+         * Draws the twilight sky gradient, stars, crescent moon, and Vandalur hills/palms parallax.
+         */
+        function drawBackdrop() {
+          const w = view.worldW;
+          const groundY = view.groundY;
+
+          // Deep Indigo-to-Amber Twilight Sky
+          const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+          skyGrad.addColorStop(0.0, '#090d24');
+          skyGrad.addColorStop(0.42, '#1b163b');
+          skyGrad.addColorStop(0.74, '#4e2442');
+          skyGrad.addColorStop(0.92, '#b8502c');
+          skyGrad.addColorStop(1.0, '#eb8c34');
+          ctx.fillStyle = skyGrad;
+          ctx.fillRect(0, 0, w, groundY);
+
+          // Stars
+          for (let i = 0; i < state.stars.length; i++) {
+            const s = state.stars[i];
+            const alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(state.time * 2 + s.twinklePhase));
+            ctx.fillStyle = 'rgba(248, 250, 252, ' + alpha.toFixed(2) + ')';
+            ctx.fillRect(s.rx * w, s.ry * groundY, s.size, s.size);
+          }
+
+          // Crescent Moon
+          const moonX = w * 0.82;
+          const moonY = Math.max(76, groundY * 0.22);
+          ctx.fillStyle = '#fef3c7';
+          ctx.beginPath();
+          ctx.arc(moonX, moonY, 19, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#141333';
+          ctx.beginPath();
+          ctx.arc(moonX + 7, moonY - 4, 17, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Far Parallax: Vandalur Hills Silhouette
+          const hillSpan = 340;
+          const hillOffset = state.scrollHills % hillSpan;
+          ctx.fillStyle = '#171530';
+          ctx.beginPath();
+          ctx.moveTo(0, groundY);
+          for (let x = -hillSpan; x <= w + hillSpan; x += hillSpan) {
+            const bx = x - hillOffset;
+            ctx.lineTo(bx, groundY - 58);
+            ctx.quadraticCurveTo(bx + 85, groundY - 128, bx + 175, groundY - 72);
+            ctx.quadraticCurveTo(bx + 260, groundY - 110, bx + hillSpan, groundY - 58);
+          }
+          ctx.lineTo(w, groundY);
+          ctx.closePath();
+          ctx.fill();
+
+          // Mid Parallax: Forest Canopy & Coconut Palm Silhouettes
+          const palmSpan = 210;
+          const palmOffset = state.scrollPalms % palmSpan;
+          ctx.fillStyle = '#0f1224';
+          ctx.fillRect(0, groundY - 26, w, 26);
+
+          for (let x = -palmSpan; x <= w + palmSpan; x += palmSpan) {
+            const px = x - palmOffset;
+            // Distant scrub bushes
+            ctx.beginPath();
+            ctx.arc(px + 42, groundY - 22, 24, Math.PI, 0);
+            ctx.arc(px + 75, groundY - 24, 30, Math.PI, 0);
+            ctx.arc(px + 114, groundY - 20, 20, Math.PI, 0);
+            ctx.fill();
+
+            // Coconut Palm Tree
+            const tx = px + 155;
+            const topX = tx + 10;
+            const topY = groundY - 134;
+            ctx.strokeStyle = '#0f1224';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(tx, groundY - 14);
+            ctx.quadraticCurveTo(tx + 12, groundY - 78, topX, topY);
+            ctx.stroke();
+
+            // Swaying palm fronds
+            const sway = Math.sin(state.time * 1.6 + px * 0.02) * 3;
+            ctx.lineWidth = 3;
+            for (let f = 0; f < 6; f++) {
+              const ang = -Math.PI * 0.88 + f * 0.52;
+              const fx = topX + Math.cos(ang) * 36 + sway;
+              const fy = topY + Math.sin(ang) * 22 + 10;
+              ctx.beginPath();
+              ctx.moveTo(topX, topY);
+              ctx.quadraticCurveTo(topX + Math.cos(ang) * 18, topY - 10, fx, fy);
+              ctx.stroke();
+            }
+          }
+        }
+
+        /**
+         * Draws recurring reflective green highway signboards & warm sodium streetlights.
+         */
+        function drawHighwayProps() {
+          const w = view.worldW;
+          const groundY = view.groundY;
+
+          // Highway Signboards: "VIT Chennai 2 km ->" and "Vandalur Zoo Gate <-"
+          const signSpan = 760;
+          const signOffset = state.scrollSigns % signSpan;
+          for (let x = -signSpan; x <= w + signSpan; x += signSpan) {
+            const sx = x - signOffset + 280;
+            const isVitSign = Math.round((x + state.scrollSigns - signOffset) / signSpan) % 2 === 0;
+
+            // Steel twin posts
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(sx + 18, groundY - 118, 5, 118);
+            ctx.fillRect(sx + 132, groundY - 118, 5, 118);
+
+            // Reflective Green Board
+            ctx.fillStyle = '#065f46';
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(sx, groundY - 160, 156, 48, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '700 12px "Trebuchet MS", system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            if (isVitSign) {
+              ctx.fillText('VIT Chennai 2 km →', sx + 78, groundY - 142);
+              ctx.font = '600 10px system-ui, sans-serif';
+              ctx.fillStyle = '#a7f3d0';
+              ctx.fillText('Kelambakkam Rd', sx + 78, groundY - 125);
+            } else {
+              ctx.fillText('← Vandalur Zoo Gate', sx + 78, groundY - 142);
+              ctx.font = '600 10px system-ui, sans-serif';
+              ctx.fillStyle = '#fde68a';
+              ctx.fillText('Forest Wildlife Zone', sx + 78, groundY - 125);
+            }
+          }
+
+          // Warm Sodium-Vapor Streetlights
+          const lampSpan = 290;
+          const lampOffset = state.scrollRoad % lampSpan;
+          for (let x = -lampSpan; x <= w + lampSpan; x += lampSpan) {
+            const lx = x - lampOffset + 120;
+            const poleTop = groundY - 188;
+
+            // Pole & curved arm
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(lx, groundY);
+            ctx.lineTo(lx, poleTop + 18);
+            ctx.quadraticCurveTo(lx, poleTop, lx + 26, poleTop);
+            ctx.stroke();
+
+            // Lamp housing
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(lx + 18, poleTop - 4, 18, 7);
+
+            // Glowing amber bulb
+            const bulbX = lx + 27;
+            const bulbY = poleTop + 4;
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(bulbX, bulbY, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Radial light cone onto asphalt
+            const coneGrad = ctx.createRadialGradient(bulbX, bulbY, 4, bulbX, groundY - 10, 195);
+            coneGrad.addColorStop(0, 'rgba(251, 191, 36, 0.34)');
+            coneGrad.addColorStop(0.55, 'rgba(245, 158, 11, 0.12)');
+            coneGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = coneGrad;
+            ctx.beginPath();
+            ctx.moveTo(bulbX - 6, bulbY);
+            ctx.lineTo(bulbX + 6, bulbY);
+            ctx.lineTo(bulbX + 95, groundY + 42);
+            ctx.lineTo(bulbX - 95, groundY + 42);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        /**
+         * Draws the Vandalur-Kelambakkam asphalt road, curb, and scrolling dashed lane markings.
+         */
+        function drawRoad() {
+          const w = view.worldW;
+          const h = view.worldH;
+          const groundY = view.groundY;
+
+          // Curb / concrete shoulder strip
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(0, groundY - 4, w, 6);
+
+          // Asphalt road surface
+          const roadGrad = ctx.createLinearGradient(0, groundY + 2, 0, h);
+          roadGrad.addColorStop(0, '#1e2436');
+          roadGrad.addColorStop(0.45, '#161b29');
+          roadGrad.addColorStop(1, '#0c0f1a');
+          ctx.fillStyle = roadGrad;
+          ctx.fillRect(0, groundY + 2, w, h - groundY);
+
+          // Warm edge rumble line
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.45)';
+          ctx.fillRect(0, groundY + 8, w, 2);
+
+          // Dashed white center lane markings
+          const dashSpan = 92;
+          const dashOffset = state.scrollRoad % dashSpan;
+          const laneY = groundY + Math.min(44, (h - groundY) * 0.42);
+          ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
+          for (let x = -dashSpan; x <= w + dashSpan; x += dashSpan) {
+            ctx.fillRect(x - dashOffset, laneY, 48, 5);
+          }
+        }
+
+        /**
+         * Draws the chasing Bengal tiger with striped coat, glowing eyes, and pouncing stride.
+         */
+        function drawTiger() {
+          const t = state.tiger;
+          const groundY = view.groundY;
+
+          // Position scales with threat proximity
+          const minX = 68;
+          const maxX = state.player.x - 42;
+          const tigerX = minX + (maxX - minX) * t.proximity;
+          const pounce = Math.abs(Math.sin(t.phase));
+          const tigerY = groundY - pounce * 14;
+
+          ctx.save();
+          ctx.translate(tigerX, tigerY);
+
+          // Ground shadow
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(0, groundY - tigerY + 3, 46 - pounce * 6, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          const stride = Math.sin(t.phase);
+          const bodyTilt = -0.06 + Math.cos(t.phase) * 0.08;
+          ctx.rotate(bodyTilt);
+
+          // Swishing striped tail
+          ctx.strokeStyle = '#ea580c';
+          ctx.lineWidth = 7;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-36, -34);
+          ctx.quadraticCurveTo(-58, -50 + Math.sin(t.phase * 1.4) * 12, -72, -32);
+          ctx.stroke();
+
+          // Back legs (darker amber)
+          ctx.fillStyle = '#c2410c';
+          ctx.save();
+          ctx.translate(-22, -20);
+          ctx.rotate(-stride * 0.65);
+          ctx.fillRect(-5, 0, 10, 22);
+          ctx.restore();
+
+          ctx.save();
+          ctx.translate(22, -20);
+          ctx.rotate(stride * 0.65);
+          ctx.fillRect(-5, 0, 10, 22);
+          ctx.restore();
+
+          // Torso
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.ellipse(0, -30, 40, 17, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // White underbelly
+          ctx.fillStyle = '#fef3c7';
+          ctx.beginPath();
+          ctx.ellipse(2, -19, 28, 7, 0, 0, Math.PI);
+          ctx.fill();
+
+          // Tiger black stripes along torso
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 3.2;
+          [-22, -10, 2, 14].forEach((sx, idx) => {
+            ctx.beginPath();
+            ctx.moveTo(sx, -45 + (idx % 2) * 3);
+            ctx.lineTo(sx - 4, -24);
+            ctx.stroke();
+          });
+
+          // Front legs (brighter orange)
+          ctx.fillStyle = '#fb923c';
+          ctx.save();
+          ctx.translate(-16, -20);
+          ctx.rotate(stride * 0.72);
+          ctx.fillRect(-5, 0, 11, 22);
+          ctx.restore();
+
+          ctx.save();
+          ctx.translate(26, -20);
+          ctx.rotate(-stride * 0.75);
+          ctx.fillRect(-5, 0, 11, 22);
+          ctx.restore();
+
+          // Head & Mane ruff
+          ctx.save();
+          ctx.translate(40, -38);
+          ctx.fillStyle = '#fef3c7';
+          ctx.beginPath();
+          ctx.arc(-2, 4, 16, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Ears
+          ctx.fillStyle = '#ea580c';
+          ctx.beginPath();
+          ctx.arc(-9, -14, 5, 0, Math.PI * 2);
+          ctx.arc(5, -15, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Snout & open snarling jaw
+          ctx.fillStyle = '#fffbeb';
+          ctx.beginPath();
+          ctx.ellipse(13, 4, 8, 5.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Open mouth + fangs
+          ctx.fillStyle = '#7f1d1d';
+          ctx.beginPath();
+          ctx.moveTo(9, 7);
+          ctx.lineTo(20, 7);
+          ctx.lineTo(15, 13);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(15, 7, 2.2, 3.2);
+
+          // Glowing menacing amber-green eye
+          ctx.fillStyle = '#fde047';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(7, -4, 3.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Brow stripe
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(1, -10);
+          ctx.lineTo(10, -7);
+          ctx.stroke();
+
+          ctx.restore();
+          ctx.restore();
+        }
+
+        /**
+         * Draws the sprinting college student with backpack, Exam Hall Ticket, jump, slide, and shield bubble.
+         */
+        function drawPlayer() {
+          const p = state.player;
+          const groundY = view.groundY;
+          const px = p.x;
+          const py = groundY + p.y;
+
+          // Blink slightly during post-shield grace frames
+          if (p.graceTimer > 0 && Math.floor(p.graceTimer * 18) % 2 === 0) {
+            return;
+          }
+
+          ctx.save();
+
+          // Ground shadow
+          const heightScale = Math.max(0.45, 1 + p.y / 220);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(px, groundY + 3, 20 * heightScale, 6 * heightScale, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Coffee turbo aura
+          if (p.coffeeTimer > 0) {
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+            ctx.beginPath();
+            ctx.ellipse(px, py - (p.isSliding ? 18 : 36), 34, p.isSliding ? 22 : 42, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (p.isSliding && p.isGrounded) {
+            // Low-profile baseball slide pose
+            ctx.translate(px, py);
+
+            // Backpack tucked behind
+            ctx.fillStyle = '#1e3a8a';
+            ctx.beginPath();
+            ctx.roundRect(-28, -28, 16, 18, 4);
+            ctx.fill();
+
+            // Reclined torso
+            ctx.fillStyle = '#be123c';
+            ctx.save();
+            ctx.translate(-8, -16);
+            ctx.rotate(-0.45);
+            ctx.beginPath();
+            ctx.roundRect(-10, -10, 28, 16, 5);
+            ctx.fill();
+            ctx.restore();
+
+            // Extended legs forward
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(4, -10);
+            ctx.lineTo(28, -6);
+            ctx.stroke();
+
+            // Sneaker
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(24, -11, 10, 7);
+
+            // Head
+            ctx.fillStyle = '#d99b66';
+            ctx.beginPath();
+            ctx.arc(-14, -27, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(-15, -29, 9, Math.PI * 0.9, Math.PI * 2.1);
+            ctx.fill();
+
+            // Raised fluttering white Exam Hall Ticket
+            ctx.save();
+            ctx.translate(8, -28);
+            ctx.rotate(-0.3 + Math.sin(state.time * 18) * 0.14);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, -10, 14, 10);
+            ctx.fillStyle = '#2563eb';
+            ctx.fillRect(2, -8, 10, 2);
+            ctx.restore();
+          } else {
+            // Running or Tucked Jumping Pose
+            const bounce = p.isGrounded ? Math.abs(Math.sin(p.runPhase)) * 4 : 0;
+            ctx.translate(px, py - bounce);
+
+            const swing = p.isGrounded ? Math.sin(p.runPhase) : 0.7;
+
+            // Back leg
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 7.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, -28);
+            if (p.isGrounded) {
+              ctx.lineTo(-swing * 16, -12);
+              ctx.lineTo(-swing * 20 - 4, -2);
+            } else {
+              // Tucked mid-air knee
+              ctx.lineTo(10, -18);
+              ctx.lineTo(-6, -10);
+            }
+            ctx.stroke();
+
+            // Swinging Backpack
+            ctx.save();
+            ctx.translate(-12, -46);
+            ctx.rotate(p.isGrounded ? -0.14 + Math.cos(p.runPhase) * 0.12 : -0.28);
+            ctx.fillStyle = '#1d4ed8';
+            ctx.beginPath();
+            ctx.roundRect(-10, 0, 15, 22, 4);
+            ctx.fill();
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(-8, 6, 10, 3);
+            ctx.restore();
+
+            // Back arm
+            ctx.strokeStyle = '#9f1239';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(0, -48);
+            ctx.lineTo(-swing * 14, -34);
+            ctx.stroke();
+
+            // Torso (Maroon college hoodie/tee)
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.roundRect(-8, -52, 17, 26, 5);
+            ctx.fill();
+
+            // Front leg
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(1, -28);
+            if (p.isGrounded) {
+              ctx.lineTo(swing * 17, -12);
+              ctx.lineTo(swing * 21 - 2, -2);
+            } else {
+              ctx.lineTo(14, -16);
+              ctx.lineTo(2, -8);
+            }
+            ctx.stroke();
+
+            // Sneaker
+            const footX = p.isGrounded ? swing * 21 - 2 : 2;
+            const footY = p.isGrounded ? -2 : -8;
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(footX - 3, footY - 3, 10, 5);
+
+            // Head & Hair
+            ctx.fillStyle = '#d99b66';
+            ctx.beginPath();
+            ctx.arc(2, -61, 9.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(0, -64, 9.5, Math.PI * 0.85, Math.PI * 2.12);
+            ctx.fill();
+
+            // Front arm + Fluttering White Exam Hall Ticket
+            const handX = p.isGrounded ? 13 - swing * 10 : 14;
+            const handY = p.isGrounded ? -37 : -54;
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(2, -48);
+            ctx.lineTo(handX, handY);
+            ctx.stroke();
+
+            // Exam Hall Ticket fluttering in hand
+            ctx.save();
+            ctx.translate(handX, handY);
+            ctx.rotate(-0.2 + Math.sin(state.time * 22) * 0.16);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, -11, 15, 11);
+            ctx.fillStyle = '#2563eb';
+            ctx.fillRect(2, -9, 11, 2);
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(2, -5, 7, 1.5);
+            ctx.restore();
+          }
+
+          ctx.restore();
+
+          // Online Class Shield Bubble
+          if (p.hasShield) {
+            const centerY = py - (p.isSliding && p.isGrounded ? 18 : 36);
+            const radius = p.isSliding && p.isGrounded ? 34 : 44;
+            const pulse = 0.78 + 0.22 * Math.sin(state.time * 6);
+            ctx.save();
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.14)';
+            ctx.strokeStyle = 'rgba(34, 211, 238, ' + (0.65 * pulse).toFixed(2) + ')';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(px, centerY, radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        /**
+         * Draws obstacles (Barricades, Chennai MTC Buses, Tamarind/Banyan Branches, Thermal Drones).
+         */
+        function drawObstacles() {
+          const groundY = view.groundY;
+
+          for (let i = 0; i < state.obstacles.length; i++) {
+            const obs = state.obstacles[i];
+
+            if (obs.type === 'barricade') {
+              const bx = obs.x;
+              const by = groundY - obs.h;
+
+              // Metal legs
+              ctx.strokeStyle = '#64748b';
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.moveTo(bx + 10, by + 16);
+              ctx.lineTo(bx + 4, groundY);
+              ctx.moveTo(bx + obs.w - 10, by + 16);
+              ctx.lineTo(bx + obs.w - 4, groundY);
+              ctx.stroke();
+
+              // Yellow & black hazard board
+              ctx.save();
+              ctx.beginPath();
+              ctx.roundRect(bx, by + 12, obs.w, 22, 3);
+              ctx.clip();
+              ctx.fillStyle = '#f59e0b';
+              ctx.fillRect(bx, by + 12, obs.w, 22);
+              ctx.fillStyle = '#111827';
+              for (let s = -20; s < obs.w + 20; s += 14) {
+                ctx.beginPath();
+                ctx.moveTo(bx + s, by + 12);
+                ctx.lineTo(bx + s + 7, by + 12);
+                ctx.lineTo(bx + s - 3, by + 34);
+                ctx.lineTo(bx + s - 10, by + 34);
+                ctx.closePath();
+                ctx.fill();
+              }
+              ctx.restore();
+
+              // Blinking amber warning beacon
+              const blinkOn = Math.sin(obs.blinkPhase) > 0;
+              const beaconX = bx + obs.w * 0.5;
+              const beaconY = by + 6;
+              if (blinkOn) {
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+                ctx.beginPath();
+                ctx.arc(beaconX, beaconY, 13, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.fillStyle = blinkOn ? '#fde047' : '#92400e';
+              ctx.beginPath();
+              ctx.arc(beaconX, beaconY, 5, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (obs.type === 'bus') {
+              const bx = obs.x;
+              const by = groundY - obs.h;
+
+              // Shadow
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+              ctx.fillRect(bx + 6, groundY - 2, obs.w - 12, 6);
+
+              // Chennai MTC Red & Cream Livery Body
+              ctx.fillStyle = '#dc2626';
+              ctx.beginPath();
+              ctx.roundRect(bx, by, obs.w, obs.h - 12, 8);
+              ctx.fill();
+
+              // Cream upper window band
+              ctx.fillStyle = '#fef3c7';
+              ctx.fillRect(bx + 2, by + 16, obs.w - 4, 34);
+
+              // Windshield & side windows
+              ctx.fillStyle = '#1e293b';
+              ctx.fillRect(bx + 6, by + 20, 26, 26);
+              for (let wx = 38; wx < obs.w - 22; wx += 28) {
+                ctx.fillRect(bx + wx, by + 20, 22, 22);
+              }
+
+              // Route Board (515 or 555)
+              ctx.fillStyle = '#111827';
+              ctx.fillRect(bx + 10, by + 4, 42, 11);
+              ctx.fillStyle = '#fde047';
+              ctx.font = '700 9px ui-monospace, monospace';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('MTC ' + obs.route, bx + 31, by + 10);
+
+              // Headlights (facing left toward approaching runner)
+              ctx.fillStyle = '#fef08a';
+              ctx.fillRect(bx - 2, by + obs.h - 28, 5, 8);
+              const beamGrad = ctx.createLinearGradient(bx, 0, bx - 70, 0);
+              beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
+              beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+              ctx.fillStyle = beamGrad;
+              ctx.beginPath();
+              ctx.moveTo(bx, by + obs.h - 28);
+              ctx.lineTo(bx - 70, by + obs.h - 42);
+              ctx.lineTo(bx - 70, by + obs.h - 6);
+              ctx.lineTo(bx, by + obs.h - 20);
+              ctx.closePath();
+              ctx.fill();
+
+              // Wheels
+              [bx + 32, bx + obs.w - 34].forEach((wx) => {
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(wx, groundY - 12, 13, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#94a3b8';
+                ctx.beginPath();
+                ctx.arc(wx, groundY - 12, 5, 0, Math.PI * 2);
+                ctx.fill();
+              });
+            } else if (obs.type === 'branch') {
+              const bx = obs.x;
+              const bottomY = groundY - obs.clearance;
+
+              // Overhead bough dropping from canopy above so players clearly read "slide under"
+              ctx.fillStyle = '#3f2a1d';
+              ctx.fillRect(bx + obs.w - 14, -20, 18, Math.max(20, bottomY - 24));
+
+              // Gnarled horizontal branch
+              ctx.strokeStyle = '#4a3222';
+              ctx.lineWidth = 14;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(bx + obs.w, bottomY - 46);
+              ctx.quadraticCurveTo(bx + obs.w * 0.5, bottomY - 22, bx + 12, bottomY - 14);
+              ctx.stroke();
+
+              // Leafy Tamarind/Banyan canopy cluster above clearance
+              const sway = Math.sin(obs.swayPhase) * 2.5;
+              ctx.fillStyle = '#14532d';
+              ctx.beginPath();
+              ctx.arc(bx + 26 + sway, bottomY - 24, 24, 0, Math.PI * 2);
+              ctx.arc(bx + 56 + sway, bottomY - 34, 30, 0, Math.PI * 2);
+              ctx.arc(bx + 88 + sway, bottomY - 28, 26, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.fillStyle = '#166534';
+              ctx.beginPath();
+              ctx.arc(bx + 42 - sway, bottomY - 42, 22, 0, Math.PI * 2);
+              ctx.arc(bx + 74 - sway, bottomY - 46, 24, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Hanging banyan aerial roots stopping right at bottomY
+              ctx.strokeStyle = '#5c402c';
+              ctx.lineWidth = 2.5;
+              [22, 48, 78].forEach((rx, idx) => {
+                ctx.beginPath();
+                ctx.moveTo(bx + rx, bottomY - 24);
+                ctx.lineTo(bx + rx + (idx % 2 ? 3 : -3), bottomY);
+                ctx.stroke();
+              });
+            } else if (obs.type === 'drone') {
+              const dx = obs.x + obs.w * 0.5;
+              const dy = groundY - 144 + Math.sin(obs.bobPhase) * 4;
+              const beamBottomY = groundY - obs.clearance;
+
+              // Downward Red Thermal Laser Scan Beam
+              const pulse = 0.45 + 0.3 * Math.sin(state.time * 12);
+              const laserGrad = ctx.createLinearGradient(0, dy + 8, 0, beamBottomY);
+              laserGrad.addColorStop(0, 'rgba(239, 68, 68, ' + (0.68 * pulse).toFixed(2) + ')');
+              laserGrad.addColorStop(1, 'rgba(239, 68, 68, ' + (0.28 * pulse).toFixed(2) + ')');
+              ctx.fillStyle = laserGrad;
+              ctx.beginPath();
+              ctx.moveTo(dx - 8, dy + 8);
+              ctx.lineTo(dx + 8, dy + 8);
+              ctx.lineTo(dx + obs.w * 0.44, beamBottomY);
+              ctx.lineTo(dx - obs.w * 0.44, beamBottomY);
+              ctx.closePath();
+              ctx.fill();
+
+              // Crisp horizontal laser floor telegraph line
+              ctx.strokeStyle = 'rgba(248, 113, 113, 0.9)';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(dx - obs.w * 0.44, beamBottomY);
+              ctx.lineTo(dx + obs.w * 0.44, beamBottomY);
+              ctx.stroke();
+
+              // Rotor arms
+              ctx.strokeStyle = '#94a3b8';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(dx - 26, dy - 6);
+              ctx.lineTo(dx + 26, dy - 6);
+              ctx.stroke();
+
+              // Spinning rotor blur lines
+              const rotorW = 14 + Math.sin(state.time * 48) * 6;
+              ctx.strokeStyle = '#e2e8f0';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(dx - 26 - rotorW, dy - 9);
+              ctx.lineTo(dx - 26 + rotorW, dy - 9);
+              ctx.moveTo(dx + 26 - rotorW, dy - 9);
+              ctx.lineTo(dx + 26 + rotorW, dy - 9);
+              ctx.stroke();
+
+              // Drone chassis
+              ctx.fillStyle = '#334155';
+              ctx.beginPath();
+              ctx.roundRect(dx - 16, dy - 6, 32, 13, 5);
+              ctx.fill();
+
+              // Blinking red thermal lens
+              ctx.fillStyle = '#ef4444';
+              ctx.beginPath();
+              ctx.arc(dx, dy + 5, 4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        /**
+         * Draws collectibles: South Indian Filter Coffee (brass davara-tumbler) and Online Class Shield Badge.
+         */
+        function drawCollectibles() {
+          for (let i = 0; i < state.collectibles.length; i++) {
+            const c = state.collectibles[i];
+            const cx = c.x;
+            const cy = view.groundY - c.baseYOffset + Math.sin(c.bobPhase) * 6;
+
+            ctx.save();
+            ctx.translate(cx, cy);
+
+            if (c.kind === 'coffee') {
+              // Warm amber aura
+              ctx.fillStyle = 'rgba(251, 191, 36, 0.24)';
+              ctx.beginPath();
+              ctx.arc(0, 0, 24, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Rising animated steam wisps
+              ctx.strokeStyle = 'rgba(254, 243, 199, 0.78)';
+              ctx.lineWidth = 2;
+              ctx.lineCap = 'round';
+              [-5, 4].forEach((sx, idx) => {
+                const wave = Math.sin(state.time * 6 + idx * 1.8) * 3;
+                ctx.beginPath();
+                ctx.moveTo(sx, -12);
+                ctx.quadraticCurveTo(sx + wave, -19, sx - wave, -26);
+                ctx.stroke();
+              });
+
+              // Brass tumbler
+              ctx.fillStyle = '#d97706';
+              ctx.beginPath();
+              ctx.moveTo(-9, -9);
+              ctx.lineTo(9, -9);
+              ctx.lineTo(7, 8);
+              ctx.lineTo(-7, 8);
+              ctx.closePath();
+              ctx.fill();
+
+              // Frothy coffee rim
+              ctx.fillStyle = '#78350f';
+              ctx.fillRect(-8, -9, 16, 3);
+
+              // Brass davara saucer
+              ctx.fillStyle = '#fbbf24';
+              ctx.beginPath();
+              ctx.moveTo(-13, 6);
+              ctx.lineTo(13, 6);
+              ctx.lineTo(10, 12);
+              ctx.lineTo(-10, 12);
+              ctx.closePath();
+              ctx.fill();
+            } else {
+              // Cyan glow for Online Class Link Badge
+              ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+              ctx.beginPath();
+              ctx.arc(0, 0, 24, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.fillStyle = '#083344';
+              ctx.strokeStyle = '#22d3ee';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.arc(0, 0, 16, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+
+              // Video call camera glyph
+              ctx.fillStyle = '#22d3ee';
+              ctx.beginPath();
+              ctx.roundRect(-8, -5, 11, 10, 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.moveTo(4, -2);
+              ctx.lineTo(9, -5);
+              ctx.lineTo(9, 5);
+              ctx.lineTo(4, 2);
+              ctx.closePath();
+              ctx.fill();
+            }
+
+            ctx.restore();
+          }
+        }
+
+        function drawParticles() {
+          for (let i = 0; i < state.particles.length; i++) {
+            const pt = state.particles[i];
+            const alpha = Math.max(0, pt.life / pt.maxLife);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        /**
+         * Draws transient milestone banner on canvas every 250m.
+         */
+        function drawMilestoneBanner() {
+          if (state.milestoneFlashTimer <= 0) return;
+          const alpha = Math.min(1, state.milestoneFlashTimer * 1.4);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '800 22px "Trebuchet MS", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(state.milestoneText, view.worldW * 0.5, 96);
+          ctx.restore();
+        }
+
+        /**
+         * Master canvas render pass with retina DPR scaling and screen shake.
+         */
+        function render() {
+          ctx.save();
+          ctx.scale(view.dpr * view.scale, view.dpr * view.scale);
+
+          if (state.screenShake > 0) {
+            const sx = (Math.random() - 0.5) * state.screenShake;
+            const sy = (Math.random() - 0.5) * state.screenShake;
+            ctx.translate(sx, sy);
+          }
+
+          drawBackdrop();
+          drawHighwayProps();
+          drawRoad();
+          drawCollectibles();
+          drawObstacles();
+          drawTiger();
+          drawPlayer();
+          drawParticles();
+          drawMilestoneBanner();
+
+          ctx.restore();
+        }
+
+        // Main Game Loop with clamped delta time
+        let lastTimestamp = performance.now();
+        function frame(now) {
+          const rawDt = (now - lastTimestamp) / 1000;
+          lastTimestamp = now;
+          const dt = Math.min(CONFIG.MAX_DT, Math.max(0, rawDt));
+
+          update(dt);
+          render();
+          window.requestAnimationFrame(frame);
+        }
+
+        // Initialize
+        window.addEventListener('resize', handleResize);
+        handleResize();
+        updateMuteUI();
+        updateHUD();
+        btnStart.focus();
+        window.requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>
