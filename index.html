@@ -477,6 +477,78 @@
         }
       }
 
+      /* Translucent Mobile Touch Controls (shown on touch / narrow viewports during active play) */
+      .touch-controls {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 16px;
+        z-index: 12;
+        display: none;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding: 0 16px;
+        pointer-events: none;
+      }
+
+      .touch-controls[hidden] {
+        display: none !important;
+      }
+
+      @media (pointer: coarse), (max-width: 768px) {
+        .touch-controls {
+          display: flex;
+        }
+      }
+
+      .touch-btn {
+        pointer-events: auto;
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-width: 78px;
+        min-height: 60px;
+        padding: 8px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(15, 23, 42, 0.52);
+        backdrop-filter: blur(4px);
+        color: var(--text-primary);
+        font-family: var(--font-body);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        touch-action: none;
+        cursor: pointer;
+        transition: transform 90ms ease, background-color 90ms ease, border-color 90ms ease;
+      }
+
+      .touch-btn--jump {
+        border-color: rgba(251, 191, 36, 0.42);
+      }
+
+      .touch-btn--slide {
+        border-color: rgba(34, 211, 238, 0.42);
+      }
+
+      .touch-btn.is-pressed,
+      .touch-btn:active {
+        transform: scale(0.94);
+        background: rgba(30, 41, 59, 0.78);
+      }
+
+      .touch-btn--jump.is-pressed,
+      .touch-btn--jump:active {
+        border-color: rgba(251, 191, 36, 0.85);
+      }
+
+      .touch-btn--slide.is-pressed,
+      .touch-btn--slide:active {
+        border-color: rgba(34, 211, 238, 0.85);
+      }
+
       @media (prefers-reduced-motion: reduce) {
         *,
         *::before,
@@ -550,6 +622,32 @@
           </button>
         </div>
       </header>
+
+      <!-- Translucent On-Screen Touch Buttons for Mobile / Bus Play -->
+      <div id="touch-controls" class="touch-controls" aria-label="On-screen touch controls" hidden>
+        <button
+          id="btn-touch-slide"
+          type="button"
+          class="touch-btn touch-btn--slide"
+          aria-label="Slide under obstacles"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+          <span>Slide</span>
+        </button>
+        <button
+          id="btn-touch-jump"
+          type="button"
+          class="touch-btn touch-btn--jump"
+          aria-label="Jump over obstacles"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="18 15 12 9 6 15" />
+          </svg>
+          <span>Jump</span>
+        </button>
+      </div>
 
       <!-- Title Overlay -->
       <section
@@ -741,9 +839,9 @@
           GRAVITY: 2380,
           JUMP_VELOCITY: -865,
           JUMP_CUT_MULTIPLIER: 0.56,
-          FAST_FALL_VELOCITY: 760,
-          JUMP_BUFFER_SEC: 0.12,
-          SLIDE_DURATION_SEC: 0.66,
+          FAST_FALL_VELOCITY: 780,
+          JUMP_BUFFER_SEC: 0.16,
+          SLIDE_DURATION_SEC: 0.72,
 
           // Tiger chase behavior
           TIGER_REST_PROXIMITY: 0.25,
@@ -1032,6 +1130,9 @@
         const btnPauseRestart = document.getElementById('btn-pause-restart');
         const btnPlayAgain = document.getElementById('btn-play-again');
         const btnShare = document.getElementById('btn-share');
+        const touchControls = document.getElementById('touch-controls');
+        const btnTouchJump = document.getElementById('btn-touch-jump');
+        const btnTouchSlide = document.getElementById('btn-touch-slide');
 
         const gameOverHeading = document.getElementById('gameover-heading');
         const gameOverTagline = document.getElementById('gameover-tagline');
@@ -1051,11 +1152,13 @@
           scale: 1,
           worldW: 960,
           worldH: 540,
-          groundY: 410
+          groundY: 410,
+          isPortrait: false,
+          paceFactor: 1
         };
 
         /**
-         * Recalculates canvas DPR resolution and logical world bounds.
+         * Recalculates canvas DPR resolution, logical world bounds, and mobile aspect scaling.
          */
         function handleResize() {
           view.cssW = Math.max(320, window.innerWidth);
@@ -1065,10 +1168,29 @@
           canvas.width = Math.round(view.cssW * view.dpr);
           canvas.height = Math.round(view.cssH * view.dpr);
 
-          view.scale = Math.min(view.cssW / CONFIG.MIN_WORLD_W, view.cssH / CONFIG.BASE_WORLD_H);
+          const aspect = view.cssW / view.cssH;
+          view.isPortrait = aspect < 1.0;
+
+          // Gently adapt logical world width on narrow portrait phones so sprites & branches stay crisp and readable
+          const targetMinWorldW = view.isPortrait
+            ? Math.round(Math.max(730, Math.min(CONFIG.MIN_WORLD_W, 675 + aspect * 185)))
+            : CONFIG.MIN_WORLD_W;
+
+          view.scale = Math.min(view.cssW / targetMinWorldW, view.cssH / CONFIG.BASE_WORLD_H);
           view.worldW = view.cssW / view.scale;
           view.worldH = view.cssH / view.scale;
-          view.groundY = Math.min(view.worldH * CONFIG.GROUND_RATIO, view.worldH - CONFIG.MIN_ROAD_HEIGHT);
+
+          const minRoad = view.isPortrait ? 132 : CONFIG.MIN_ROAD_HEIGHT;
+          view.groundY = Math.min(view.worldH * CONFIG.GROUND_RATIO, view.worldH - minRoad);
+
+          // Scale scroll pace & progression proportionally to viewport width / aspect ratio
+          const widthFactor = Math.min(1, Math.max(0.78, view.cssW / 860));
+          const aspectFactor = Math.min(1, Math.max(0.78, 0.68 + aspect * 0.28));
+          view.paceFactor = Math.min(1, (widthFactor + aspectFactor) * 0.5);
+
+          if (typeof state !== 'undefined' && state.player) {
+            state.player.x = Math.round(Math.max(168, Math.min(245, view.worldW * 0.24)));
+          }
         }
 
         // Game State
@@ -1267,6 +1389,9 @@
           overlayPause.hidden = true;
           overlayGameOver.hidden = true;
           btnPause.hidden = false;
+          touchControls.hidden = false;
+
+          p.x = Math.round(Math.max(168, Math.min(245, view.worldW * 0.24)));
 
           updateHUD();
           announce('Run started! Escape the Vandalur tiger.');
@@ -1279,11 +1404,13 @@
           if (state.mode === GameState.PLAYING) {
             state.mode = GameState.PAUSED;
             overlayPause.hidden = false;
+            touchControls.hidden = true;
             btnResume.focus();
             announce('Game paused.');
           } else if (state.mode === GameState.PAUSED) {
             state.mode = GameState.PLAYING;
             overlayPause.hidden = true;
+            touchControls.hidden = false;
             announce('Game resumed.');
           }
         }
@@ -1295,6 +1422,7 @@
           state.mode = GameState.CATCHING;
           state.catchTimer = 0.38;
           state.screenShake = 14;
+          touchControls.hidden = true;
           audio.playRoar();
         }
 
@@ -1304,6 +1432,7 @@
         function showGameOver() {
           state.mode = GameState.GAME_OVER;
           btnPause.hidden = true;
+          touchControls.hidden = true;
 
           let isNewBest = false;
           if (state.distanceMeters > state.bestDistance) {
@@ -1506,6 +1635,49 @@
           releaseJump();
         });
 
+        // Bus-friendly on-screen translucent Jump & Slide buttons
+        btnTouchJump.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            btnTouchJump.setPointerCapture(e.pointerId);
+          } catch {
+            // Ignore if synthetic pointer
+          }
+          btnTouchJump.classList.add('is-pressed');
+          requestJump();
+        });
+
+        const endTouchJump = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          btnTouchJump.classList.remove('is-pressed');
+          releaseJump();
+        };
+        btnTouchJump.addEventListener('pointerup', endTouchJump);
+        btnTouchJump.addEventListener('pointercancel', endTouchJump);
+        btnTouchJump.addEventListener('pointerleave', () => {
+          btnTouchJump.classList.remove('is-pressed');
+        });
+
+        btnTouchSlide.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          btnTouchSlide.classList.add('is-pressed');
+          requestSlide();
+        });
+
+        const endTouchSlide = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          btnTouchSlide.classList.remove('is-pressed');
+        };
+        btnTouchSlide.addEventListener('pointerup', endTouchSlide);
+        btnTouchSlide.addEventListener('pointercancel', endTouchSlide);
+        btnTouchSlide.addEventListener('pointerleave', () => {
+          btnTouchSlide.classList.remove('is-pressed');
+        });
+
         // UI Button Listeners
         btnStart.addEventListener('click', startNewRun);
         btnResume.addEventListener('click', togglePause);
@@ -1587,7 +1759,7 @@
               type: 'branch',
               x: spawnX,
               w: 112,
-              clearance: 46, // slide is 34px tall, stand is 70px tall
+              clearance: view.isPortrait ? 50 : 48, // generous clearance above 34px slide height
               swayPhase: Math.random() * Math.PI * 2
             });
           } else {
@@ -1595,7 +1767,7 @@
               type: 'drone',
               x: spawnX,
               w: 68,
-              clearance: 46,
+              clearance: view.isPortrait ? 50 : 48,
               bobPhase: Math.random() * Math.PI * 2
             });
           }
@@ -1637,37 +1809,38 @@
           const groundY = view.groundY;
           if (p.isSliding && p.isGrounded) {
             return {
-              x: p.x - CONFIG.PLAYER_SLIDE_W * 0.38,
-              y: groundY - CONFIG.PLAYER_SLIDE_H + 3,
-              w: CONFIG.PLAYER_SLIDE_W * 0.76,
-              h: CONFIG.PLAYER_SLIDE_H - 4
+              x: p.x - CONFIG.PLAYER_SLIDE_W * 0.34,
+              y: groundY - CONFIG.PLAYER_SLIDE_H + 5,
+              w: CONFIG.PLAYER_SLIDE_W * 0.68,
+              h: CONFIG.PLAYER_SLIDE_H - 6
             };
           }
           return {
-            x: p.x - CONFIG.PLAYER_STAND_W * 0.34,
-            y: groundY + p.y - CONFIG.PLAYER_STAND_H + 6,
-            w: CONFIG.PLAYER_STAND_W * 0.68,
-            h: CONFIG.PLAYER_STAND_H - 8
+            x: p.x - CONFIG.PLAYER_STAND_W * 0.31,
+            y: groundY + p.y - CONFIG.PLAYER_STAND_H + 8,
+            w: CONFIG.PLAYER_STAND_W * 0.62,
+            h: CONFIG.PLAYER_STAND_H - 10
           };
         }
 
         /**
-         * Returns an obstacle's fair inner collision box in world space.
+         * Returns an obstacle's tightened, fair inner collision box in world space.
          */
         function getObstacleHitbox(obs) {
           const groundY = view.groundY;
           if (obs.type === 'barricade') {
-            return { x: obs.x + 8, y: groundY - obs.h + 8, w: obs.w - 16, h: obs.h - 8 };
+            return { x: obs.x + 12, y: groundY - obs.h + 13, w: obs.w - 24, h: obs.h - 13 };
           }
           if (obs.type === 'bus') {
-            return { x: obs.x + 10, y: groundY - obs.h + 10, w: obs.w - 20, h: obs.h - 10 };
+            return { x: obs.x + 16, y: groundY - obs.h + 15, w: obs.w - 32, h: obs.h - 15 };
           }
-          // branch & drone (slide under!)
+          // branch & drone (slide under! slightly raised bottom edge so edge grazes feel fair)
+          const safeBottom = obs.clearance + 4;
           return {
-            x: obs.x + 10,
+            x: obs.x + 16,
             y: groundY - 210,
-            w: obs.w - 20,
-            h: 210 - obs.clearance
+            w: obs.w - 32,
+            h: 210 - safeBottom
           };
         }
 
@@ -1717,8 +1890,12 @@
           state.runTime += dt;
           const p = state.player;
 
-          // Speed & Coffee Turbo
-          const baseRampSpeed = Math.min(CONFIG.MAX_SPEED, CONFIG.BASE_SPEED + state.runTime * CONFIG.SPEED_RAMP_PER_SEC);
+          // Speed & Coffee Turbo scaled proportionally to viewport width / aspect ratio
+          const pace = view.paceFactor;
+          const baseRampSpeed = Math.min(
+            CONFIG.MAX_SPEED * pace,
+            (CONFIG.BASE_SPEED + state.runTime * CONFIG.SPEED_RAMP_PER_SEC) * pace
+          );
           const isCoffee = p.coffeeTimer > 0;
           if (isCoffee) {
             p.coffeeTimer = Math.max(0, p.coffeeTimer - dt);
@@ -1752,6 +1929,11 @@
           state.scrollSigns += state.speed * 0.62 * dt;
           state.scrollRoad += state.speed * dt;
 
+          // Gravity & Jump velocity scaled gently with viewport pace so jump arcs stay fair on portrait phones
+          const arcScale = 0.86 + 0.14 * pace;
+          const effGravity = CONFIG.GRAVITY * arcScale;
+          const effJumpVel = CONFIG.JUMP_VELOCITY * Math.sqrt(arcScale);
+
           // Player Jump Buffer & Execution
           if (p.jumpBufferTimer > 0) {
             p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
@@ -1760,7 +1942,7 @@
             p.isGrounded = false;
             p.isSliding = false;
             p.slideTimer = 0;
-            p.vy = CONFIG.JUMP_VELOCITY;
+            p.vy = effJumpVel;
             p.jumpBufferTimer = 0;
             audio.playJump();
             spawnDustParticle(p.x - 6, view.groundY);
@@ -1769,7 +1951,7 @@
 
           // Player Vertical Physics
           if (!p.isGrounded) {
-            p.vy += CONFIG.GRAVITY * dt;
+            p.vy += effGravity * dt;
             p.y += p.vy * dt;
             if (p.y >= 0) {
               p.y = 0;
@@ -1823,14 +2005,22 @@
           }
           state.tiger.phase += dt * (state.speed / 40);
 
-          // Spawn Obstacles (scaled by speed so minimum distance is always fair)
+          // Spawn Obstacles (scaled proportionally to viewport aspect/speed so portrait gets fair reaction time)
           state.spawnTimer -= dt;
           if (state.spawnTimer <= 0) {
-            spawnObstacle();
-            const speedFactor = CONFIG.BASE_SPEED / state.speed;
-            const minGap = CONFIG.MIN_SPAWN_GAP_TIME * (0.65 + 0.35 * speedFactor);
-            const maxGap = CONFIG.MAX_SPAWN_GAP_TIME * (0.6 + 0.4 * speedFactor);
-            state.spawnTimer = minGap + Math.random() * (maxGap - minGap);
+            const prevObs = state.obstacles[state.obstacles.length - 1];
+            const safeMinClearanceX = view.worldW + 90 - (prevObs ? prevObs.x + prevObs.w : 0);
+            const minSafeWorldGap = (view.isPortrait ? 300 : 250) * (0.75 + 0.25 * (state.speed / CONFIG.BASE_SPEED));
+            if (!prevObs || safeMinClearanceX >= minSafeWorldGap) {
+              spawnObstacle();
+              const speedFactor = (CONFIG.BASE_SPEED * pace) / Math.max(200, state.speed);
+              const aspectSpacingBoost = 1 + (1 - pace) * 0.65;
+              const minGap = CONFIG.MIN_SPAWN_GAP_TIME * (0.68 + 0.32 * speedFactor) * aspectSpacingBoost;
+              const maxGap = CONFIG.MAX_SPAWN_GAP_TIME * (0.64 + 0.36 * speedFactor) * aspectSpacingBoost;
+              state.spawnTimer = minGap + Math.random() * (maxGap - minGap);
+            } else {
+              state.spawnTimer = 0.08;
+            }
           }
 
           // Spawn Collectibles
@@ -2151,8 +2341,8 @@
           const t = state.tiger;
           const groundY = view.groundY;
 
-          // Position scales with threat proximity
-          const minX = 68;
+          // Position scales with threat proximity and stays cleanly inside narrow portrait bounds
+          const minX = Math.max(46, state.player.x - 168);
           const maxX = state.player.x - 42;
           const tigerX = minX + (maxX - minX) * t.proximity;
           const pounce = Math.abs(Math.sin(t.phase));
@@ -2612,14 +2802,79 @@
             } else if (obs.type === 'branch') {
               const bx = obs.x;
               const bottomY = groundY - obs.clearance;
+              const sway = Math.sin(obs.swayPhase) * 2.5;
 
-              // Overhead bough dropping from canopy above so players clearly read "slide under"
-              ctx.fillStyle = '#3f2a1d';
+              // Subtle visual slide-under clearance zone cue below the branch
+              ctx.save();
+              const slideZoneGrad = ctx.createLinearGradient(0, bottomY, 0, groundY);
+              slideZoneGrad.addColorStop(0, 'rgba(34, 211, 238, 0.14)');
+              slideZoneGrad.addColorStop(1, 'rgba(34, 211, 238, 0.02)');
+              ctx.fillStyle = slideZoneGrad;
+              ctx.fillRect(bx + 12, bottomY, obs.w - 24, obs.clearance);
+
+              // Crisp dashed clearance threshold line at bottomY
+              ctx.strokeStyle = 'rgba(253, 230, 138, 0.72)';
+              ctx.lineWidth = 1.8;
+              ctx.setLineDash([6, 5]);
+              ctx.beginPath();
+              ctx.moveTo(bx + 10, bottomY);
+              ctx.lineTo(bx + obs.w - 10, bottomY);
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              // Small unobtrusive downward chevrons indicating slide-under corridor
+              ctx.strokeStyle = 'rgba(34, 211, 238, 0.8)';
+              ctx.lineWidth = 2;
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              [bx + 22, bx + obs.w - 22].forEach((cx) => {
+                const cy = bottomY + 11;
+                ctx.beginPath();
+                ctx.moveTo(cx - 5, cy - 3);
+                ctx.lineTo(cx, cy + 2);
+                ctx.lineTo(cx + 5, cy - 3);
+                ctx.stroke();
+              });
+              ctx.restore();
+
+              // Luminous outer glow & bright outline around the branch + foliage silhouette
+              ctx.save();
+              ctx.shadowColor = '#fbbf24';
+              ctx.shadowBlur = 14;
+              ctx.strokeStyle = '#fef08a';
+              ctx.lineWidth = 3.2;
+
+              // Glowing trunk/bough outline
+              ctx.strokeRect(bx + obs.w - 14, -20, 18, Math.max(20, bottomY - 24));
+
+              // Glowing gnarled branch outline
+              ctx.lineWidth = 17;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(bx + obs.w, bottomY - 46);
+              ctx.quadraticCurveTo(bx + obs.w * 0.5, bottomY - 22, bx + 12, bottomY - 14);
+              ctx.stroke();
+
+              // Glowing foliage silhouette rim
+              ctx.lineWidth = 4.5;
+              ctx.beginPath();
+              ctx.arc(bx + 26 + sway, bottomY - 24, 24, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(bx + 56 + sway, bottomY - 34, 30, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(bx + 88 + sway, bottomY - 28, 26, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+
+              // Overhead bough dropping from canopy above
+              ctx.fillStyle = '#5c3c28';
               ctx.fillRect(bx + obs.w - 14, -20, 18, Math.max(20, bottomY - 24));
 
               // Gnarled horizontal branch
-              ctx.strokeStyle = '#4a3222';
-              ctx.lineWidth = 14;
+              ctx.strokeStyle = '#6b472f';
+              ctx.lineWidth = 13;
               ctx.lineCap = 'round';
               ctx.beginPath();
               ctx.moveTo(bx + obs.w, bottomY - 46);
@@ -2627,23 +2882,35 @@
               ctx.stroke();
 
               // Leafy Tamarind/Banyan canopy cluster above clearance
-              const sway = Math.sin(obs.swayPhase) * 2.5;
-              ctx.fillStyle = '#14532d';
+              ctx.fillStyle = '#15803d';
               ctx.beginPath();
               ctx.arc(bx + 26 + sway, bottomY - 24, 24, 0, Math.PI * 2);
               ctx.arc(bx + 56 + sway, bottomY - 34, 30, 0, Math.PI * 2);
               ctx.arc(bx + 88 + sway, bottomY - 28, 26, 0, Math.PI * 2);
               ctx.fill();
 
-              ctx.fillStyle = '#166534';
+              ctx.fillStyle = '#16a34a';
               ctx.beginPath();
               ctx.arc(bx + 42 - sway, bottomY - 42, 22, 0, Math.PI * 2);
               ctx.arc(bx + 74 - sway, bottomY - 46, 24, 0, Math.PI * 2);
               ctx.fill();
 
-              // Hanging banyan aerial roots stopping right at bottomY
-              ctx.strokeStyle = '#5c402c';
-              ctx.lineWidth = 2.5;
+              // Crisp bright rim highlight along underside foliage edge
+              ctx.strokeStyle = '#fde68a';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(bx + 26 + sway, bottomY - 24, 24, 0.15 * Math.PI, 0.9 * Math.PI);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(bx + 56 + sway, bottomY - 34, 30, 0.15 * Math.PI, 0.85 * Math.PI);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(bx + 88 + sway, bottomY - 28, 26, 0.15 * Math.PI, 0.85 * Math.PI);
+              ctx.stroke();
+
+              // Hanging banyan aerial roots stopping right at bottomY with warm rim highlight
+              ctx.strokeStyle = '#d97706';
+              ctx.lineWidth = 3;
               [22, 48, 78].forEach((rx, idx) => {
                 ctx.beginPath();
                 ctx.moveTo(bx + rx, bottomY - 24);
